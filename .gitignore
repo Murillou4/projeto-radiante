@@ -1,0 +1,10 @@
+.work/
+node_modules/
+.env*
+*.local.*
+*.log
+*.zip
+Contexto-*.md
+radiante-*.json
+.DS_Store
+Thumbs.db
