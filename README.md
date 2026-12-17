@@ -24,7 +24,7 @@ A aba **Evolução** permite registrar a resposta da mão na manhã seguinte e e
 
 As configurações iniciais são editáveis. Histórico, preferências e favoritos ficam em `localStorage` no navegador e endereço em uso. Não há conta, coleta de partidas, servidor de dados ou sincronização. Limpar os dados do site apaga os registros. O arquivo exportado pode conter anotações pessoais e deve ficar fora do repositório.
 
-A biblioteca usa os links diretos de 15 vídeos. As capas vêm do YouTube e o player de privacidade aprimorada só é criado ao selecionar um vídeo. O vídeo de Shotty abre no YouTube porque o canal desativou a incorporação. Os tempos nas capas indicam o início do trecho sugerido.
+A biblioteca mostra as duas playlists com a ordem e os títulos originais conferidos no YouTube. Os 15 vídeos ficam separados em [Projeto Ascendente](https://murillou4.github.io/projeto-radiante/#biblioteca/ascendente) e [Mão do mouse](https://murillou4.github.io/projeto-radiante/#biblioteca/mao). A busca aceita títulos, apelidos do treino, canais e URLs de vídeos. A coleção é mantida manualmente, sem acesso às playlists privadas dos visitantes. As capas vêm do YouTube e o player de privacidade aprimorada só é criado ao selecionar um vídeo. O vídeo de Shotty abre no YouTube porque o canal desativou a incorporação. Os tempos nas capas indicam o início do trecho sugerido.
 
 ## Desenvolvimento
 

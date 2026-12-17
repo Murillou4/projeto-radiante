@@ -17,7 +17,7 @@ function showVideo(i, part = 0) {
     url = `https://www.youtube.com/watch?v=${v.id}&t=${t}s`;
   const link = `<a class="more" target="_blank" rel="noopener" href="${url}">Abrir no YouTube · ${stamp(t)} ${icon('external', 15)}</a>`;
   modal(
-    v.name,
+    esc(v.name),
     `${v.cat} · ${v.author}`,
     `${v.cat === 'Fortalecimento' ? blurb('Só com orientação profissional', 'Se a dor é recorrente, procure avaliação antes de usar resistência.', 'alert') : ''}
  ${
@@ -26,7 +26,7 @@ function showVideo(i, part = 0) {
      : `<div class="video-frame pending"><span class="loader" role="status">Carregando vídeo…</span><iframe referrerpolicy="strict-origin-when-cross-origin" title="${esc(v.name)}" src="https://www.youtube-nocookie.com/embed/${v.id}?start=${t}&amp;autoplay=1&amp;rel=0&amp;playsinline=1" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`
  }
  <div class="chips">${v.times.map(([time, label], j) => tag('seek', i + '-' + j, stamp(time) + ' · ' + label, part === j ? 'selected' : '')).join('')}</div>
- ${blurb('Teste na prática', v.task)}`,
+ ${blurb('Teste na prática', v.task)}<p class="original-title">YouTube · ${esc(v.title)}</p>`,
     `${backTo ? btn('back', 'Voltar ao guia', 'secondary') : btn('pin', icon('save', 17) + (state.saved.includes(i) ? 'Salvo' : 'Salvar'), 'secondary').replace('data-id=""', `data-id="${i}"`)}${link}`,
     'wide',
   );

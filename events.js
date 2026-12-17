@@ -114,7 +114,13 @@ function stopChoices() {
 function updateOptions(el) {
   el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('selected', b === el));
 }
+function resetLibrary() {
+  filter = 'Todos';
+  starred = false;
+  query = '';
+}
 function changePage() {
+  resetLibrary();
   if (panel.open) closePanel();
   render();
   window.scrollTo(0, 0);
@@ -145,6 +151,8 @@ document.addEventListener('input', (e) => {
   }
 });
 document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="#biblioteca"]');
+  if (link && link.hash === location.hash) changePage();
   const el = e.target.closest('button[data-do]');
   if (!el) return;
   const { do: a, id } = el.dataset,
@@ -275,7 +283,8 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'filter':
-      filter = id;
+      if (id === 'Todos') resetLibrary();
+      else filter = id;
       render();
       break;
     case 'starred':
@@ -283,9 +292,7 @@ document.addEventListener('click', (e) => {
       render();
       break;
     case 'clear':
-      filter = 'Todos';
-      starred = false;
-      query = '';
+      resetLibrary();
       render();
       break;
     case 'video':

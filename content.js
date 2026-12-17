@@ -1,8 +1,9 @@
 'use strict';
-// id, autor, título de consulta, categoria, pontos de entrada, aplicação prática.
+// id, título no YouTube, autor, título de consulta, categoria, pontos de entrada, aplicação prática.
 const videos = [
   [
     'Hp3237YI1aQ',
+    'Fisioterapeuta Ensina Como Ajustar Seu Escritório para Trabalhar Sem Dores no Corpo',
     'Kelwin Juan',
     'Posição do teclado e do mouse',
     'Ergonomia',
@@ -11,6 +12,7 @@ const videos = [
   ],
   [
     'degYaAE0Ehs',
+    'Esports Healthcare: Gamer Warm-up',
     'Esports Healthcare',
     'Aquecimento dos dedos',
     'Mobilidade',
@@ -22,6 +24,7 @@ const videos = [
   ],
   [
     'FDooBV2Q-VM',
+    'Finger hook exercise',
     'NHS inform',
     'Movimento de gancho',
     'Mobilidade',
@@ -30,6 +33,7 @@ const videos = [
   ],
   [
     '86zutdfALBM',
+    'Exercícios para alongar, fortalecer e relaxar punhos, dedos e mãos - Você Bonita (18/05/2022)',
     'Walkiria Brunetti · Gazeta Lab',
     'Mobilidade e força das mãos',
     'Fortalecimento',
@@ -38,6 +42,7 @@ const videos = [
   ],
   [
     'EixQUZBLers',
+    'Best Hand and Wrist Exercises for Gamers [April 2020] | Esports Physical Therapist | 1HP',
     '1HP',
     'Fortalecimento para gamers',
     'Fortalecimento',
@@ -46,6 +51,7 @@ const videos = [
   ],
   [
     'DWGOiXpZPJM',
+    'Hand strengthening exercises (English)',
     'NewYork-Presbyterian',
     'Exercícios com massa terapêutica',
     'Fortalecimento',
@@ -54,6 +60,7 @@ const videos = [
   ],
   [
     'GhLLZ5voWTc',
+    'Faça o inimigo ERRAR: os 2 segredos para ganhar CLUTCHS | AULAS DO MANITO | SAADHAK',
     'Saadhak',
     'Como ganhar clutches',
     'Mental',
@@ -65,6 +72,7 @@ const videos = [
   ],
   [
     'vL55-Q6uF1s',
+    'Como TER uma MIRA INSANA no Valorant (de forma certa)',
     'Hiro',
     'Mira calma e microajuste',
     'Mira',
@@ -76,6 +84,7 @@ const videos = [
   ],
   [
     '3t4ozI4m9Eo',
+    'Give Me 4 Minutes and Youll Master Target vs Crosshair',
     'Shotty',
     'Alvo ou retícula?',
     'Mira',
@@ -84,6 +93,7 @@ const videos = [
   ],
   [
     '6mA1dQJVKgM',
+    'QUANDO VOCÊ DEVE ATIRAR AGACHADO? | Valorant Dicas',
     'O Professor',
     'Quando atirar agachado',
     'Movimento',
@@ -92,6 +102,7 @@ const videos = [
   ],
   [
     'M3etPGgVIC4',
+    'O guia de MOVIMENTAÇÃO no Valorant que eu queria ter tido antes',
     'Valk',
     'Movimento e precisão',
     'Movimento',
@@ -103,6 +114,7 @@ const videos = [
   ],
   [
     'MvRq_JKKQqU',
+    'Mandando Bala Ep. 6 // Como dar Calls - Celinett // VALORANT',
     'Celinett · VALORANT Brasil',
     'Como passar uma call útil',
     'Comunicação',
@@ -111,6 +123,7 @@ const videos = [
   ],
   [
     'H4IcyUD_AcA',
+    'Dicas de concentração com o Boostio | SHOT//CALLERS Ep. 1 | #VCTAmericas',
     'Boostio',
     'Concentração sob pressão',
     'Mental',
@@ -119,6 +132,7 @@ const videos = [
   ],
   [
     'aK0r13fQvmQ',
+    'Olhei o radar 28 VEZES em um round (e você deveria também)| AULAS DO MANITO | SAADHAK',
     'Saadhak',
     'Quando olhar o minimapa',
     'Decisão',
@@ -130,14 +144,16 @@ const videos = [
   ],
   [
     'ClZ6CDntavA',
+    'RADIANTE ANALISANDO UM ASCENDENTE!!',
     'FRTTT',
     'Análise de um Ascendente',
     'Decisão',
     [[0, 'Revisão de round']],
     'Escolha um duelo ganho e um perdido. Identifique a primeira decisão que poderia repetir ou mudar.',
   ],
-].map(([id, author, name, cat, times, task], i) => ({
+].map(([id, title, author, name, cat, times, task], i) => ({
   id,
+  title,
   author,
   name,
   cat,
@@ -146,6 +162,22 @@ const videos = [
   i,
   external: i === 8,
 }));
+
+// A ordem de exibição é independente dos índices já salvos no dispositivo.
+const collections = [
+  {
+    slug: 'ascendente',
+    name: 'Projeto Ascendente',
+    subtitle: 'VALORANT',
+    items: ['GhLLZ5voWTc', 'vL55-Q6uF1s', '3t4ozI4m9Eo', '6mA1dQJVKgM', 'M3etPGgVIC4', 'MvRq_JKKQqU', 'H4IcyUD_AcA', 'aK0r13fQvmQ', 'ClZ6CDntavA'],
+  },
+  {
+    slug: 'mao',
+    name: 'Mão do mouse',
+    subtitle: 'Mobilidade e fortalecimento',
+    items: ['Hp3237YI1aQ', 'degYaAE0Ehs', 'FDooBV2Q-VM', '86zutdfALBM', 'EixQUZBLers', 'DWGOiXpZPJM'],
+  },
+].map((c) => ({ ...c, items: c.items.map(id => videos.find(v => v.id === id)) }));
 
 const focuses = [
   {

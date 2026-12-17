@@ -92,7 +92,7 @@ function toast(message) {
   timer = setTimeout(() => ($('#notice').textContent = ''), 4200);
 }
 const route = () =>
-  ['biblioteca', 'evolucao'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'treino';
+  ['biblioteca', 'evolucao'].includes(location.hash.slice(1).split('/')[0]) ? location.hash.slice(1).split('/')[0] : 'treino';
 function render() {
   const tab = route(),
     profile = state.profile;
@@ -161,7 +161,7 @@ function home() {
    .join('')}</div>
  ${d.started ? `<div class="subactions">${btn('stop', 'Encerrar mais cedo')}${btn('reset', 'Reiniciar ciclo')}</div>` : ''}
  </section>
- <aside><div class="heading"><h2>Vídeos de apoio</h2><a class="more" href="#biblioteca">Ver todos ${icon('arrow', 16)}</a></div>
+ <aside><div class="heading"><h2>Vídeos de apoio</h2><a class="more" href="#biblioteca">Ver todos (${videos.length}) ${icon('arrow', 16)}</a></div>
  <div class="support">${media.map((i) => row(i)).join('')}</div>
  <div class="quick"><h2>Consulta rápida</h2>${[
    ['tactics', 'book', 'Guia de round'],
@@ -171,32 +171,70 @@ function home() {
    .map(([a, ic, t]) => btn(a, icon(ic, 18) + t + icon('right', 16), 'quicklink'))
    .join('')}</div></aside></div>`;
 }
-const libraryOrder = [7, 8, 10, 9, 12, 6, 11, 13, 14, 0, 1, 2, 3, 4, 5].map((i) => videos[i]);
+function selectedCollection() {
+  return collections.find(c => c.slug === location.hash.split('/')[1]);
+}
 function library() {
-  const cats = ['Todos', ...new Set(libraryOrder.map((v) => v.cat))];
-  return `<section class="inner"><div class="pagetop"><div><div class="eyebrow">15 vídeos</div><h1>Biblioteca</h1></div><label class="search">${icon('find', 19)}<input type="search" placeholder="Buscar vídeo ou autor" aria-label="Buscar vídeo ou autor" value="${esc(query)}"></label></div>
- <div class="chips">${cats.map((c) => tag('filter', c, c, c === filter ? 'selected' : '')).join('')}${btn('starred', icon('save', 15) + 'Salvos', starred ? 'selected' : '')}</div><div id="vgrid"></div></section>`;
+  const current = selectedCollection();
+  const available = current ? current.items : videos;
+  const cats = ['Todos', ...new Set((current ? current.items : collections.flatMap(c => c.items)).map(v => v.cat))];
+  const tabs = [{name: 'Todas', slug: '', items: videos}, ...collections];
+  return `<section class="inner">
+    <div class="pagetop">
+      <div><div class="eyebrow" id="libcount" aria-live="polite">${available.length} vídeos</div>
+      <h1>Biblioteca</h1></div>
+      <label class="search">${icon('find', 19)}<input type="search" placeholder="Buscar título, autor ou link" aria-label="Buscar título, autor ou link" value="${esc(query)}"></label>
+    </div>
+    <div class="collections" role="navigation" aria-label="Playlists">
+      ${tabs.map(c => `<a href="#biblioteca${c.slug ? '/' + c.slug : ''}" ${(current?.slug || '') === c.slug ? 'aria-current="page"' : ''}>${c.name}<span>${c.items.length}</span></a>`).join('')}
+    </div>
+    <div class="chips">${cats.map(c => tag('filter', c, c, c === filter && !starred ? 'selected' : '')).join('')}
+      ${btn('starred', icon('save', 15) + 'Salvos', starred ? 'selected' : '')}
+    </div>
+    <div id="vgrid"></div></section>`;
+}
+function libraryCard(v, position) {
+  const text = `<span class="vtext">
+    <small>${pad(position)} · ${v.cat}${v.external ? ' · YouTube ↗' : ''}</small>
+    <b>${esc(v.title)}</b><span>${esc(v.author)}</span>
+  </span>`;
+  const marked = state.saved.includes(v.i);
+  return `<article class="vcard">
+    ${tag('video', v.i, thumbnail(v.i, true) + text)}
+    <div class="pin ${marked ? 'marked' : ''}">${ib('pin', 'save', marked ? 'Remover dos salvos' : 'Salvar vídeo', v.i)}</div>
+  </article>`;
 }
 function grid() {
-  const norm = (t) =>
-    t
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
-  const results = libraryOrder.filter(
-    (v) =>
-      (filter === 'Todos' || v.cat === filter) &&
-      (!starred || state.saved.includes(v.i)) &&
-      norm([v.name, v.author, v.cat, ...v.times.map((x) => x[1])].join(' ')).includes(
-        norm(query.trim()),
-      ),
-  );
-  $('#vgrid').innerHTML = results.length
-    ? results
-        .map(
-          (v) =>
-            `<article class="vcard">${tag('video', v.i, thumbnail(v.i, true) + `<span class="vtext"><small>${v.cat}${v.external ? ' • YouTube ↗' : ''}</small><b>${v.name}</b><span>${v.author}</span></span>`)}<div class="pin ${state.saved.includes(v.i) ? 'marked' : ''}">${ib('pin', 'save', state.saved.includes(v.i) ? 'Remover dos salvos' : 'Salvar vídeo', v.i)}</div></article>`,
-        )
-        .join('')
-    : `<div class="empty"><p>${starred ? 'Nenhum vídeo salvo com estes filtros.' : 'Nenhum resultado para essa busca.'}</p>${btn('clear', 'Mostrar todos', 'secondary')}</div>`;
+  const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+  const current = selectedCollection();
+  const groups = current ? [current] : collections;
+  const terms = norm(query).split(' ');
+  const findId = query.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{11})/i)?.[1];
+  let total = 0;
+  const results = groups.map(c => {
+    const matches = c.items.filter(v => {
+      if (filter !== 'Todos' && v.cat !== filter) return false;
+      if (starred && !state.saved.includes(v.i)) return false;
+      if (findId) return v.id === findId;
+      const text = norm([v.title, v.name, v.id, v.author, v.cat, c.name, c.subtitle,
+        ...v.times.map(x => x[1])].join(' '));
+      return terms.every(t => text.includes(t));
+    });
+    if (!matches.length) return '';
+    total += matches.length;
+    return `<section class="collection" aria-label="${c.name}">
+      <div class="group-title"><h2>${c.name} <span>— ${c.subtitle}</span></h2>
+      <small>${matches.length} de ${c.items.length}</small></div>
+      <div class="video-grid">${matches.map(v => libraryCard(v, c.items.indexOf(v) + 1)).join('')}</div>
+    </section>`;
+  }).join('');
+  const count = current ? current.items.length : videos.length;
+  $('#libcount').textContent = (total === count ? total : total + ' de ' + count) + ' vídeos';
+  const active = query || filter !== 'Todos' || starred;
+  $('#vgrid').innerHTML = results
+    ? (active ? `<div class="reset-row">${btn('clear',icon('close',16) + 'Limpar filtros','more')}</div>` : '') + results
+    : `<div class="empty"><p>${starred ? 'Nenhum vídeo salvo com estes filtros.' : 'Nenhum resultado para essa busca.'}</p>
+    ${btn('clear','Limpar filtros','secondary')}
+    ${current ? '<a class="more" href="#biblioteca">Ver todas as playlists</a>' : ''}</div>`;
 }

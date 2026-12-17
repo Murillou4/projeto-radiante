@@ -1,6 +1,20 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('./core.js');
+test('a biblioteca lista cada vídeo uma vez e preserva a referência usada pelos favoritos', () => {
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const { runInNewContext } = require('node:vm');
+  const src = readFileSync(join(__dirname, 'content.js'), 'utf8');
+  const { videos, collections } = runInNewContext(src + '\n({ videos, collections })');
+  const entries = collections.flatMap((group) => group.items);
+  assert.equal(entries.length, videos.length);
+  assert.equal(new Set(entries.map(v => v.id)).size, videos.length);
+  for (const video of entries) {
+    assert.ok(video.title.trim());
+    assert.equal(video, videos[video.i]);
+  }
+});
 
 const sample = (s, dm, ranked, error = null, hand = 'Confortável') => {
   Object.assign(s.draft, { dm, ranked, hand, error });
