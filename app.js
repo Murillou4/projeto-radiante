@@ -4,6 +4,9 @@ const R = Radiante,
   KEY = 'radiante.v1',
   panel = $('#panel');
 const glyphs = {
+  gem:'<path d="m12 2 9 8-9 12-9-12zm0 0-4 8 4 12 4-12zM3 10h18"/>',
+  expand:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+  levels:'<path d="M4 6h7m5 0h4M4 12h2m5 0h9M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
   target:
     '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
   library: '<rect x="3" y="6" width="18" height="15" rx="2"/><path d="M7 2h10m-7 9 5 2.5-5 2.5z"/>',
@@ -92,14 +95,16 @@ function toast(message) {
   timer = setTimeout(() => ($('#notice').textContent = ''), 4200);
 }
 const route = () =>
-  ['biblioteca', 'evolucao'].includes(location.hash.slice(1).split('/')[0]) ? location.hash.slice(1).split('/')[0] : 'treino';
+  ['biblioteca', 'evolucao', 'sage'].includes(location.hash.slice(1).split('/')[0]) ? location.hash.slice(1).split('/')[0] : 'treino';
 function render() {
+  Sage.dispose();
   const tab = route(),
     profile = state.profile;
   $('#top').innerHTML = `<div class="wrap head">
  <a class="logo" href="#treino"><img src="assets/mark.svg" width="35" alt="">Projeto <span>Radiante</span></a>
  <nav aria-label="Principal">${[
    ['treino', 'target', 'Treino'],
+   ['sage', 'gem', 'Sage'],
    ['biblioteca', 'library', 'Biblioteca'],
    ['evolucao', 'chart', 'Evolução'],
  ]
@@ -109,10 +114,11 @@ function render() {
    )
    .join('')}</nav>
  <div class="profile">${btn('profile', rankIcon(profile.rank) + esc(profile.rank), 'rank')}<i></i>${ib('profile', 'settings', 'Configurar perfil')}</div></div>`;
-  $('#main').innerHTML = tab === 'treino' ? home() : tab === 'biblioteca' ? library() : historyView();
+  $('#main').innerHTML = tab === 'treino' ? home() : tab === 'biblioteca' ? library() : tab === 'sage' ? Sage.page() : historyView();
   $('#footer').innerHTML =
     `<div>${btn('sources', icon('book', 16) + ' Método e fontes')}${btn('hand', icon('shield', 16) + ' Cuidados com a mão')}</div><span>${storageOk ? 'Dados salvos neste navegador' : 'Armazenamento indisponível'}</span>`;
   if (tab === 'biblioteca') grid();
+  if (tab === 'sage') Sage.mount();
 }
 function thumbnail(i, large = false) {
   const v = videos[i],
