@@ -15,7 +15,7 @@ function showVideo(i, part = 0) {
   const v = videos[i],
     t = v.times[part][0],
     url = `https://www.youtube.com/watch?v=${v.id}&t=${t}s`;
-  const link = `<a class="more" target="_blank" rel="noopener" href="${url}">Abrir no YouTube ${icon('external', 15)}</a>`;
+  const link = `<a class="more" target="_blank" rel="noopener" href="${url}">Abrir no YouTube · ${stamp(t)} ${icon('external', 15)}</a>`;
   modal(
     v.name,
     `${v.cat} · ${v.author}`,
@@ -23,13 +23,24 @@ function showVideo(i, part = 0) {
  ${
    v.external
      ? `<a href="${url}" target="_blank" rel="noopener" class="external-video">${thumbnail(i, true)}</a><p>O canal restringiu a incorporação. O trecho abre no YouTube em ${stamp(t)}.</p>`
-     : `<iframe referrerpolicy="strict-origin-when-cross-origin" title="${esc(v.name)}" src="https://www.youtube-nocookie.com/embed/${v.id}?start=${t}&amp;autoplay=1&amp;rel=0&amp;playsinline=1" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
+     : `<div class="video-frame pending"><span class="loader" role="status">Carregando vídeo…</span><iframe referrerpolicy="strict-origin-when-cross-origin" title="${esc(v.name)}" src="https://www.youtube-nocookie.com/embed/${v.id}?start=${t}&amp;autoplay=1&amp;rel=0&amp;playsinline=1" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`
  }
  <div class="chips">${v.times.map(([time, label], j) => tag('seek', i + '-' + j, stamp(time) + ' · ' + label, part === j ? 'selected' : '')).join('')}</div>
  ${blurb('Teste na prática', v.task)}`,
     `${backTo ? btn('back', 'Voltar ao guia', 'secondary') : btn('pin', icon('save', 17) + (state.saved.includes(i) ? 'Salvo' : 'Salvar'), 'secondary').replace('data-id=""', `data-id="${i}"`)}${link}`,
     'wide',
   );
+  const frame = panel.querySelector('iframe');
+  if (frame)
+    frame.addEventListener(
+      'load',
+      () => {
+        const wrapper = frame.closest('.video-frame');
+        wrapper.classList.remove('pending');
+        wrapper.querySelector('.loader').remove();
+      },
+      { once: true },
+    );
 }
 function setProfile() {
   const p = state.profile,

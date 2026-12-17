@@ -1384,3 +1384,50 @@ iframe,
     transition: none !important;
   }
 }
+.video-frame {
+  position: relative;
+  border-radius: 12px;
+  background-color: #0c1010;
+}
+.video-frame.pending iframe {
+  opacity: 0;
+}
+.loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  place-content: center;
+  align-items: center;
+  gap: 12px;
+  color: #d0d5d3;
+  font-size: 13px;
+}
+.loader::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border: 2px solid #394438;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: carregando 0.8s linear infinite;
+}
+@keyframes carregando {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader::before {
+    animation: none;
+  }
+}
+@media (max-width: 440px) {
+  .wide .bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .wide .bar .more {
+    font-size: 12px;
+    min-height: 40px;
+  }
+}
