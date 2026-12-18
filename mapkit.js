@@ -1,97 +1,134 @@
 'use strict';
-// Leitura por intervalos. Nenhum caminho interno do ZIP é gravado em disco.
 const MapKit=(()=>{
-  const utf=new TextDecoder();
-  async function directory(file,map='bind'){
-    const tail=new DataView(await file.slice(-65557).arrayBuffer());
-    let k=tail.byteLength-22;
-    while(k>=0&&tail.getUint32(k,true)!==0x06054b50)k--;
-    if(k<0)throw Error('ZIP inválido.');
-    const at=tail.getUint32(k+16,true),length=tail.getUint32(k+12,true);
-    if(length>2000000)throw Error('O índice do pacote é grande demais.');
-    const index=new DataView(await file.slice(at,at+length).arrayBuffer());
-    const files=new Map();
-    for(let p=0;p+46<=length;){
-      if(index.getUint32(p,true)!==0x02014b50)throw Error('Índice do ZIP inválido.');
-      const u=i=>index.getUint16(p+i,true),v=i=>index.getUint32(p+i,true);
-      const key=utf.decode(new Uint8Array(index.buffer,p+46,u(28)));
-      files.set(key,{method:u(10),size:v(20),raw:v(24),offset:v(42)});
-      p+=46+u(28)+u(30)+u(32);
-    }
-    if(!files.has('maps/'+map+'/manifest.json'))throw Error('Confira se o ZIP contém a pasta maps/'+map+' na raiz.');
-    return async path=>{
-      const e=files.get('maps/'+path);
-      if(!e||e.raw>84000000||e.size>84000000)throw Error('Setor ausente ou incompatível. Confira o pacote.');
-      const header=new DataView(await file.slice(e.offset,e.offset+30).arrayBuffer());
-      const pos=e.offset+30+header.getUint16(26,true)+header.getUint16(28,true);
-      const chunk=file.slice(pos,pos+e.size);
-      if(!e.method)return chunk.arrayBuffer();
-      if(e.method!==8)throw Error('Compressão desconhecida.');
-      const reader=chunk.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-      const data=new Uint8Array(e.raw);
-      let n=0;
-      for(;;){
-        const {done,value}=await reader.read();
-        if(done)break;
-        if(n+value.length>e.raw){reader.cancel();throw Error('Setor inválido.')}
-        data.set(value,n);n+=value.length;
-      }
-      if(n!==e.raw)throw Error('Setor incompleto.');
-      return data.buffer;
-    };
+  const isNode=typeof module!=='undefined';
+  let last,loading;
+  function script(src){
+    return new Promise((resolve,reject)=>{
+      const s=document.createElement('script');
+      s.onload=()=>{s.remove();resolve(s.packet);delete s.packet};
+      s.onerror=()=>{s.remove();reject(Error('Arquivo indisponível: '+src.split('?')[0]))};
+      s.src=src;document.head.append(s);
+    });
   }
-  function block(buf,bounds){
-    const dv=new DataView(buf),end=20+dv.getUint32(12,true),j=JSON.parse(utf.decode(new Uint8Array(buf,20,end-20)));
-    const list=[];
-    const [x0,z0,x1,z1]=bounds;
-    function read(i){
-      const a=j.accessors[i],v=j.bufferViews[a.bufferView];
-      const A={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array}[a.componentType];
-      return new A(buf,end+8+(v.byteOffset||0)+(a.byteOffset||0),v.byteLength/A.BYTES_PER_ELEMENT);
+  async function unpack(b64){
+    if(isNode){
+      const b=require('node:zlib').gunzipSync(Buffer.from(b64,'base64'));
+      return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);
     }
-    for(const p of j.meshes[0].primitives){
-      const {min,max}=j.accessors[p.attributes.POSITION],mat=j.materials[p.material];
-      if(max[0]<x0||max[2]<z0||min[0]>x1||min[2]>z1||/decal|foliage|^grass_|invisible|skydome/i.test(mat.name))continue;
-      const pos=read(p.attributes.POSITION),norm=read(p.attributes.NORMAL),idx=read(p.indices);
-      const kept=[];
-      for(let i=0;i<idx.length;i+=3){
-        const a=3*idx[i],b=3*idx[i+1],c=3*idx[i+2];
-        if(Math.max(pos[a],pos[b],pos[c])<x0||Math.min(pos[a],pos[b],pos[c])>x1||
-          Math.max(pos[a+2],pos[b+2],pos[c+2])<z0||Math.min(pos[a+2],pos[b+2],pos[c+2])>z1)continue;
-        kept.push(idx[i],idx[i+1],idx[i+2]);
-      }
-      if(kept.length)list.push({pos,norm,idx:kept,rgb:mat.extras?.vt_color||[.58,.59,.6]});
-    }
-    let n=0;
-    for(const piece of list)n+=piece.idx.length;
-    if(!n)return;
-    const position=new Float32Array(n*3),normal=new Int8Array(n*3),color=new Uint8Array(n*3);
-    let i=0;
-    for(const {pos,norm,idx,rgb} of list){
-      const paint=rgb.map(q=>Math.min(255,Math.max(7,Math.round(Math.pow(q,1.8)*244))));
-      for(const k of idx){
-        for(let j=0;j<3;j++,i++){
-          position[i]=pos[k*3+j];normal[i]=Math.round(127*norm[k*3+j]);color[i]=paint[j];
+    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  function decode(buf,T,B){
+    const [n,m]=new Uint32Array(buf,0,2),p=new Int32Array(buf,8,3*n),idx=new Uint32Array(buf,8+12*n,m);
+    const pos=new Float32Array(3*n);
+    for(let a=0;a<3;a++)for(let i=0;i<n;i++)pos[i*3+a]=p[n*a+i]/1000;
+    for(let k=1;k<m;k++)idx[k]+=idx[k-1];
+    const normal=new Int8Array(buf,8+12*n+4*m,3*n),colors=new Uint8Array(buf,normal.byteOffset+3*n,4*n);
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(pos,3));
+    g.setAttribute('normal',new T.BufferAttribute(normal.slice(),3,true));
+    g.setAttribute('pigment',new T.BufferAttribute(colors.slice(),4,true));
+    g.setIndex(new T.BufferAttribute(idx.slice(),1));
+    g.boundsTree=new B.MeshBVH(g,{maxLeafTris:14});
+    return g;
+  }
+  async function build(key,update){
+    let packet,T,B;
+    if(isNode){
+      T=require('./assets/three.js');B=require('./assets/bvh.js');
+      packet=JSON.parse(require('node:fs').readFileSync('assets/worlds/'+key+'.js','utf8').slice('document.currentScript.packet='.length).trim().slice(0,-1));
+    }else{
+      if(!Object.hasOwn(Worlds,key))throw Error('Mapa desconhecido');
+      await loadThree();T=THREE;
+      if(!window.MeshBVHLib)await script('assets/bvh.js');
+      B=MeshBVHLib;
+      const src='assets/worlds/'+key+'.js?v='+Worlds[key].hash;
+      if(location.protocol==='file:')packet=await script(src);
+      else{
+        const res=await fetch(src,{cache:'force-cache'});
+        if(!res.ok)throw Error('Arquivo indisponível: '+src.split('?')[0]);
+        const reader=res.body.getReader(),chunks=[];let total=0;
+        for(;;){
+          const {done,value}=await reader.read();if(done)break;
+          chunks.push(value);total+=value.length;
+          update(.35*total/Worlds[key].bytes);
         }
+        const raw=await new Blob(chunks).text();
+        packet=JSON.parse(raw.slice(raw.indexOf('=')+1,raw.lastIndexOf(';')));
       }
     }
-    return {position,normal,color};
+    const geometry=[];
+    for(let i=0;i<packet.length;i++){
+      update(.35+.65*i/packet.length);
+      const data=await unpack(packet[i]);packet[i]=null;
+      geometry.push(decode(data,T,B));
+      if(!isNode)await new Promise(r=>setTimeout(r,0));
+    }
+    update(1);
+    return space(T,geometry);
   }
-  function mesh(data,T){
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.BufferAttribute(data.position,3));
-    geo.setAttribute('normal',new T.BufferAttribute(data.normal,3,true));
-    geo.setAttribute('color',new T.BufferAttribute(data.color,3,true));
-    const obj=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
-    return obj;
+  function space(T,geometry){
+    const ray=new T.Ray(),box=new T.Box3(),line=new T.Line3(),q=new T.Vector3(),near=new T.Vector3();
+    const slope=isNode?require('./physics.js').player.slope:Physics.player.slope;
+    const trees=geometry.map(g=>g.boundsTree);
+    // Os setores estão todos no referencial original dos GLB.
+    function cast(from,dir,far=200,min=.001){
+      ray.origin.copy(from);ray.direction.copy(dir);
+      let best;
+      for(const b of trees){
+        if(!ray.intersectsBox(b.geometry.boundingBox))continue;
+        const hit=b.raycastFirst(ray,T.DoubleSide,min,far);
+        if(hit&&hit.distance<far){best=hit;far=hit.distance}
+      }
+      if(best){
+        best.normal=best.face.normal.clone().normalize();
+        if(best.normal.dot(dir)>0)best.normal.negate();
+      }
+      return best;
+    }
+    // Cápsula vertical, projetada para fora dos triângulos penetrados.
+    function resolve(feet,height,r,check=false){
+      line.start.copy(feet);line.start.y+=r;
+      line.end.copy(feet);line.end.y+=height-r;
+      box.makeEmpty().expandByPoint(line.start).expandByPoint(line.end).expandByScalar(r);
+      let blocked=false;
+      const query={
+        intersectsBounds:b=>b.intersectsBox(box),
+        intersectsTriangle:tri=>{
+          const d=tri.closestPointToSegment(line,q,near);
+          if(d>=r-.00001)return false;
+          blocked=true;
+          if(check)return true;
+          if(d>.000001){
+            near.sub(q).divideScalar(d);
+            // Apoio em rampa não pode empurrar a cápsula parada ladeira abaixo.
+            if(near.y>=slope)near.set(0,(r-d)/near.y,0);
+            else near.multiplyScalar(r-d);
+          }
+          else tri.getNormal(near).multiplyScalar(r);
+          line.start.add(near);line.end.add(near);return false;
+        }
+      };
+      for(const b of trees)if(box.intersectsBox(b.geometry.boundingBox)&&b.shapecast(query)&&check)break;
+      if(!check){feet.copy(line.start);feet.y-=r}
+      return blocked;
+    }
+    const down=new T.Vector3(0,-1,0);
+    return {T,geometry,cast,resolve,floor:(from,max)=>cast(from,down,max)};
   }
-  function world(T){
-    const scene=new T.Scene();
-    scene.background=new T.Color(0xbadceb);
-    const sun=new T.DirectionalLight(0xfff1db,1.68);sun.position.set(-5,12,4);
-    scene.add(new T.HemisphereLight(0xfffbef,0xd6cdce,2.22),sun);
-    return scene;
+  async function load(key,update=()=>{}){
+    if(last?.key===key){update(1);return last.map}
+    if(loading?.key===key)return loading.promise;
+    const previous=loading;
+    async function open(){
+      if(previous)await previous.promise.catch(()=>{});
+      last=null;
+      const map=await build(key,update);
+      last={key,map};return map;
+    }
+    const promise=open();loading={key,promise};
+    try{return await promise}finally{if(loading?.promise===promise)loading=null}
   }
-  return {directory,block,mesh,world};
+  return {load,space};
 })();
 if(typeof module!=='undefined')module.exports=MapKit;

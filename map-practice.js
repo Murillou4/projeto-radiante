@@ -1,313 +1,166 @@
 'use strict';
-// Exercícios em pontos fixos. O ZIP escolhido pelo jogador nunca é enviado.
 const MapPractice=(()=>{
-  let source;
-  const lessons=Lineups.lessons;
-  const chosen=()=>lessons.find(x=>x.id===location.hash.split('/')[2])||lessons[0];
-  const offline=location.protocol==='file:';
-  function page(){
-    const l=chosen(),clip=sageClips.find(c=>c.id===l.id);
-    const videoUrl='https://www.youtube.com/watch?v='+l.id+'&amp;t='+l.t+'s';
-    return `<div class="sg-modes mp-modes">${lessons.map(k=>`<a href="#sage/mapa/${k.id}" ${k===l?'aria-current="page"':''}>${icon(k.kind==='gelo'?'target':'gem',16)}${k.name}</a>`).join('')}</div>
-      <div class="sg-layout mp-grid">
-       <section class="sg-stage">
-        <div class="sg-play" id="mp-view">
-          <canvas tabindex="0" aria-label="${l.name}"></canvas>
-          <div class="sg-hud" hidden><div class="sg-level">${clip.map} · ${l.site}</div><div id="mp-stats"></div><div class="sg-reticle"></div><i id="mp-dot" hidden></i><div id="mp-msg" role="status"></div></div>
-          <div id="mp-door"><p>Verificando o mapa local…</p><button class="primary" hidden></button></div>
-          <button class="sg-exit" aria-label="Pausar">Ⅱ</button>
-        </div>
-        <div class="sg-tools">
-          <button id="mp-reset">${icon('refresh',16)} Repetir <kbd>R</kbd></button>
-          <label><input type="checkbox" id="mp-guide" checked> Mostrar guia <kbd>G</kbd></label>
-          <button id="mp-ref">${icon('scan',16)} Ver referência</button>
-          <button id="mp-full" aria-label="Tela cheia">${icon('expand',18)}</button>
-        </div>
-        <div class="mp-file"><input hidden type="file" accept=".zip,application/zip">
-          <button id="mp-open">Selecionar maps.zip</button><span id="mp-origin">O arquivo fica no seu navegador.</span><button id="mp-remove" hidden>Esquecer ZIP</button>
-        </div>
-       </section>
-       <aside class="sg-coach"><div class="eyebrow">Pixel do vídeo · ${clip.map}</div><h2>${l.name.split(' · ')[1]}</h2>
-         <ol>${l.cues.map(s=>'<li>'+s+'</li>').join('')}</ol>
-         <div id="sg-outcome" aria-live="polite">A posição inicial é fixa para isolar a mira.</div>
-         <details><summary>Controles ${icon('down',14)}</summary><p>Mova o mouse ou arraste na cena. Use as setas com Shift para o ajuste fino. G alterna a guia. Clique ou use F para ${l.kind==='parede'?'erguer a parede':'lançar'}. R repete e Esc pausa. ${l.kind==='parede'?'C gira 90°. Q e E ajustam a rotação. A prévia mostra os blocos com apoio.':''} No celular, arraste para mirar e toque para usar.</p></details>
-         <a class="sg-pixel-link" href="#sage/${l.kind}/${l.id}">${icon('target',16)} Abrir pátio ajustável</a>
-       </aside>
-      </div>
-      <p class="sg-info">Posição e mira estimadas pelo vídeo. ${l.kind==='gelo'?'A trajetória simula até um quique lateral.':'A elevação e o apoio dos blocos são aproximados.'} O placar mede a repetição no simulador. Confira a jogada em uma personalizada.</p>
-      <div class="heading"><h2>Compare com o vídeo</h2><a class="more" href="${videoUrl}" rel="noopener" target="_blank">YouTube ${icon('external',14)}</a></div>
-      <div class="mp-compare">${offline?`<a class="mp-watch" href="${videoUrl}" rel="noopener" target="_blank">${icon('play',22)} Assistir a partir de ${stamp(l.t)}</a>`:
-        `<iframe loading="lazy" title="${esc(clip.title)}" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${l.id}?start=${l.t}&amp;playsinline=1&amp;rel=0" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`}
-      <div><h3>${esc(clip.author)} · ${clip.date.split('-').reverse().join('/')}</h3><p>${esc(clip.title)}</p>
-      <button class="secondary" data-sage="video" data-val="${l.id}">Anotar teste no jogo</button></div></div>`;
+  const P=Physics,S=P.skills;
+  const agents={Sova:['Iniciador','M3 20 20 3M16 3h5v5M4 5Q17 7 19 20L4 5ZM2 17l4 1 1 4'],
+    Sage:['Sentinela','M12 2 3 12l9 10 9-10L12 2ZM3 12h18M12 2 8 12l4 10 4-10Z'],
+    Iso:['Duelista','M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M8 5l9 5v9']};
+  const maps=Object.keys(Worlds),title=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  const f={agent:'Sova',map:'ascent',side:'',kind:'',region:'',q:'',tab:'Todos'};
+  const store=()=>state.pixels??={saved:[],log:[],own:[],prefs:{}};
+  const all=()=>[...store().own,...Lineups.lessons];
+  const src=l=>l.preview||'assets/previews/'+l.id+'.webp';
+  const label=l=>l.preview?'Meu pixel':l.video!=null?'Com vídeo':'Simulador';
+  const star=id=>store().saved.includes(id);
+  const favorite=id=>`<button class="px-save" type="button" aria-label="${star(id)?'Remover dos favoritos':'Favoritar'}" aria-pressed="${star(id)}" data-star="${id}">${icon('save',18)}</button>`;
+  function config(l){
+    const c=l.conf;
+    switch(S[l.kind].type){
+      case 'bow':return `${c.level||0}/3 de carga · ${c.banks||0}× ricochete`;
+      case 'wall':return `Giro de ${Math.round(c.spin||0)}°`;
+      case 'orb':return l.map==='sunset'&&l.video!=null?'Um quique lateral':'Lançamento parado';
+      case 'wave':return 'Trajeto em linha reta';
+      case 'shield':return c.slow?'Avanço lento':'Avanço normal';
+    }
   }
-  async function local(map){
-    if(source)return {read:source,manual:true};
-    const zip=await practiceFile('maps.zip').catch(()=>null);
-    if(zip)return {read:await MapKit.directory(zip,map),manual:true};
-    if(!offline)return null;
-    // Cada recorte local pertence ao script que o carregou, inclusive ao alternar rapidamente.
-    const s=document.createElement('script');
-    s.src='mapas-'+map+'.local.js';
-    s.decode=str=>Uint8Array.fromBase64?Uint8Array.fromBase64(str):Uint8Array.from(atob(str),c=>c.charCodeAt(0));
-    await new Promise(done=>{s.onload=s.onerror=done;document.head.appendChild(s)});
-    s.remove();
-    if(s.mapFile)return {read:await MapKit.directory(s.mapFile,map),manual:false};
-    return null;
+  const goal=l=>l.goal||({
+    spot:'Revele quem segura a passagem. Procure uma superfície com visão da rota.',
+    choque:'Pressione a posição marcada para tirar o adversário da cobertura.',
+    gelo:'Atrase a rotação com a área de lentidão no chão.',
+    parede:'Feche a linha de visão da passagem com os blocos da barreira.',
+    corte:'Atravesse a cobertura para debilitar quem está na rota.',
+    escudo:'Cubra o avanço pelo corredor com a proteção móvel.'
+  })[l.kind];
+  function cues(l){
+    const s=S[l.kind];
+    return l.cues||[`Pare em ${l.from}. Confira o apoio no modo guiado.${l.duck?' Agache antes de executar.':''}`,
+      `Direcione a mira para ${l.to}. Use a referência do círculo e a prévia da trajetória.`,
+      s.type==='bow'?`Botão direito para os ricochetes. Segure o esquerdo e solte com ${l.conf.level||0} de 3 barras.`:
+      s.type==='wall'?'Gire com C ou segure o botão direito e mova o mouse. Clique para confirmar.':
+      s.type==='shield'?'Escolha a velocidade com o botão direito. Clique para avançar.':'Clique para lançar sem mover os pés.'];
+  }
+  const diff=l=>l.conf.banks||l.conf.spin||l.id==='ioX1VJqL6OQ'?'Avançado':Math.abs(l.angle[1])>40||l.conf.level?'Intermediário':'Básico';
+  const card=l=>{
+    const a=`#pixels/${l.id}`,recent=store().log.find(x=>x.id===l.id);
+    return `<article class="px-card">
+      <a href="${a}" class="px-preview"><img loading="lazy" alt="Vista de ${esc(l.from)}" src="${esc(src(l))}">
+        <span class="px-side ${l.side==='Ataque'?'atk':''}">${icon(l.side==='Ataque'?'swords':'shield',14)}${l.side}</span>
+        <b>${title(l.map)} <i>/</i> ${esc(l.site)}</b></a>${favorite(l.id)}
+      ${l.preview?'':`<button class="px-target" data-target="${l.id}" aria-pressed="false">${icon('target',14)} Ver destino</button>`}
+      <div class="px-body"><small>${S[l.kind].name} <i>·</i> ${diff(l)}${l.video!=null?' · Com vídeo':''}</small>
+        <h3><a href="${a}">${esc(l.name)}</a></h3>
+        <p>${esc(l.from)} ${icon('arrow',14)} ${esc(l.to)}</p>
+        <div class="px-last"><span>${esc(config(l))}</span><a href="${a}">Praticar em 3D ${icon('right',16)}</a></div>
+        ${recent?`<small>Último treino · ${new Date(recent.date).toLocaleDateString('pt-BR')} · ${recent.ok?'Acerto':'Rever'}</small>`:''}
+      </div></article>`;
+  };
+  let current,stop;
+  function page(){
+    const id=location.hash.split('/').at(-1);
+    current=all().find(l=>l.id===id);
+    if(current){f.agent=S[current.kind].agent;f.map=current.map;return room(current)}
+    if(location.hash.startsWith('#sage/')){f.agent='Sage';f.map='bind';f.kind=''}
+    return `<section id="px"><header class="px-title"><div><div class="eyebrow">${icon('target',16)} Campo de treino</div><h1>Pixels 3D</h1></div>
+      <div><a href="#sage">Pátio da Sage</a><a href="#sage/videos">${icon('library',16)} Vídeos</a></div></header>
+      <div class="px-agents">${Object.entries(agents).map(([k,[role,d]])=>`<button data-agent="${k}"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="${d}"/></svg><span><b>${k}</b><small>${role}</small></span>${icon('check',18)}</button>`).join('')}</div>
+      <div class="px-tools"><div id="px-tabs">${['Todos','Favoritos','Histórico','Meus pixels'].map(t=>`<button data-tab="${t}">${t}</button>`).join('')}</div>
+      <label>${icon('find',17)}<input type="search" aria-label="Buscar pixels" placeholder="Buscar pixel ou região" value="${esc(f.q)}"></label></div>
+      <div class="px-layout"><aside id="px-maps"></aside><section><div id="px-filters"></div><div id="px-list"></div></section></div>
+      <p class="px-note">Exercícios calculados nos modelos locais. Física em calibração. As lições com vídeo têm referência externa. Confirme a execução em uma personalizada.</p></section>`;
+  }
+  function refresh(){
+    const root=$('#px'),h=store();
+    root.dataset.active=f.agent;
+    for(const b of root.querySelectorAll('[data-agent],[data-tab]'))b.setAttribute('aria-pressed',b.dataset.agent===f.agent||b.dataset.tab===f.tab);
+    const pool=all().filter(l=>S[l.kind].agent===f.agent);
+    const fold=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const valid=l=>(!f.side||l.side===f.side)&&(!f.kind||l.kind===f.kind)&&(!f.region||l.to===f.region)
+      &&(f.tab!=='Favoritos'||star(l.id))&&(f.tab!=='Meus pixels'||l.preview)
+      &&(f.tab!=='Histórico'||h.log.some(r=>r.id===l.id))
+      &&fold([title(l.map),l.name,l.from,l.to,l.side,S[l.kind].name,S[l.kind].short,label(l)].join(' ')).includes(fold(f.q.trim()));
+    const matches=pool.filter(valid),list=matches.filter(l=>!f.map||f.map===l.map);
+    $('#px-maps').innerHTML=`<h3>Mapas</h3>${['',...maps].map(k=>`<button data-map="${k}" aria-pressed="${f.map===k}">${k?`<img alt="" src="${esc(src(pool.find(l=>l.map===k)))}">`:icon('levels',18)}${k?title(k):'Todos os mapas'}<small>${matches.filter(l=>!k||l.map===k).length}</small></button>`).join('')}`;
+    const select=(name,label,arr)=>`<select aria-label="${label}" data-filter="${name}"><option value="">${label}</option>${arr.map(([k,t])=>`<option value="${esc(k)}" ${f[name]===k?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+    const regional=pool.filter(l=>!f.map||f.map===l.map);
+    const free=regional.find(l=>(!f.kind||l.kind===f.kind)&&(!f.side||l.side===f.side))||regional[0];
+    $('#px-filters').innerHTML=`<div class="px-sub"><h2>${f.map?title(f.map):'Todos os mapas'} <small>${list.length} ${list.length===1?'pixel':'pixels'}</small></h2><a class="px-free" href="#pixels/livre/${free.id}">${icon('move',15)} Explorar em 3D</a></div>
+      <div class="px-selectors"><div>${['','Ataque','Defesa'].map(side=>`<button aria-pressed="${f.side===side}" data-side="${side}">${side||'Ambos'}</button>`).join('')}</div>
+      ${select('kind','Habilidades',Object.entries(S).filter(([,s])=>s.agent===f.agent).map(([k,s])=>[k,s.short]))}
+      ${select('region','Regiões',[...new Set(regional.map(l=>l.to))].map(t=>[t,t]))}
+      <button data-clear aria-label="Limpar filtros" title="Limpar filtros">${icon('refresh',16)}</button></div>`;
+    if(f.tab==='Histórico')list.sort((a,b)=>h.log.findIndex(r=>r.id===a.id)-h.log.findIndex(r=>r.id===b.id));
+    else list.sort((a,b)=>a.map.localeCompare(b.map)||a.side.localeCompare(b.side)||a.site.localeCompare(b.site));
+    const history=f.tab==='Histórico'?`<details class="px-log" open><summary>Tentativas recentes ${icon('down',16)}</summary>${h.log.filter(r=>list.some(l=>l.id===r.id)).slice(0,20).map(r=>`<a href="#pixels/${r.id}">${esc(list.find(l=>l.id===r.id).name)} · ${new Date(r.date).toLocaleString('pt-BR')} <b>${r.ok?'Acerto':'Rever'} · ${r.impact==null?'Sem impacto':r.impact.toFixed(2)+' m'}</b></a>`).join('')}</details>`:'';
+    $('#px-list').innerHTML=list.length?history+`<div class="px-grid">${list.map(card).join('')}</div>`:`<div class="px-empty">${icon('find',24)}<h3>Nenhum pixel nesta seleção</h3><p>${f.tab==='Meus pixels'?'Explore em 3D e salve um lançamento com a tecla P.':'Confira os mapas, o agente e os filtros.'}</p><button class="secondary" data-clear>Ver todos os pixels</button></div>`;
+  }
+  function room(l){
+    const s=S[l.kind],m=title(l.map);
+    return `<section id="px-room" data-active="${s.agent}"><header class="px-sub"><a href="#pixels">‹ &nbsp; Pixels 3D</a><span>${s.agent} &nbsp; / &nbsp; ${m} &nbsp; / &nbsp; ${l.side} &nbsp; / &nbsp; ${s.short}</span>${favorite(l.id)}</header>
+      <div class="px-stage" id="px-stage">
+        <canvas tabindex="0" aria-label="Prática em primeira pessoa em ${m}"></canvas>
+        <div class="px-hud"><div id="px-head"></div><div id="px-score"></div><div id="px-dot"></div><div id="px-aim"></div>
+          <div id="px-hint"></div><div id="px-feedback" role="status"></div><div id="px-bow"></div>
+          <div id="px-flight"></div><div id="px-beacon" hidden></div></div>
+        <div id="px-door"><div class="px-launch">
+          <small>${m} &nbsp; / &nbsp; ${l.side} &nbsp; / &nbsp; ${label(l)} · ${diff(l)}</small>
+          <h2>${esc(l.name)}</h2><p>${esc(l.from)} ${icon('arrow',15)} ${esc(l.to)}</p>
+          <div id="px-modes">${['Demonstração','Guiado','Prática','Livre'].map((v,i)=>`<button data-mode="${i}">${v}</button>`).join('')}</div>
+          <p id="px-desc"></p><div id="px-load"><progress max="1" value="0"></progress><span>Preparando ${m}…</span></div>
+          <button class="primary" hidden id="px-go">Iniciar</button>
+          <div class="px-actions"><button data-action="prefs">${icon('settings',16)} Ajustes</button><button data-action="full">${icon('expand',16)} Tela cheia</button><a href="#pixels">Sair</a></div>
+          <div class="px-air"><button data-action="fly" disabled>N · Noclip</button><button data-action="landing" disabled>B · Ver queda</button></div>
+          <div id="px-options" hidden></div><form id="px-new" hidden></form>
+        </div></div>
+        <button id="px-pause" data-action="pause" title="Pausar (Esc)">Ⅱ</button>
+      </div>
+      <div class="px-bottom"><b>${s.name} · ${esc(config(l))}</b><div><button data-action="reset">${icon('refresh',15)} Repetir (R)</button><button data-action="full">${icon('expand',16)} Tela cheia</button></div></div>
+      <div class="px-instructions"><div><h3>Objetivo</h3><p>${esc(goal(l))}</p>
+      <small>${label(l)} · Física em calibração</small>
+      ${l.video!=null?`<a href="https://www.youtube.com/watch?v=${l.id}&amp;t=${l.video}s" target="_blank" rel="noopener">Vídeo de referência ↗</a>`:''}
+      <a href="https://lineupsvalorant.com/?map=${m}&amp;agent=${s.agent}" target="_blank" rel="noopener">Referências da comunidade ↗</a>
+      ${s.agent==='Sova'?`<a href="https://lineupsvalorant.com/?id=${l.kind==='spot'?280:4901}" target="_blank" rel="noopener">${l.kind==='spot'?'Exemplo externo · Spot com duas barras':'Exemplo externo · Choque com dois ricochetes'} ↗</a>`:''}</div>
+      <div><h3>Execução</h3><ol>${cues(l).map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>
+      <div><h3>Controles</h3><p>WASD move, Shift anda, Ctrl ou X agacha e Espaço pula. Mouse ou setas miram. Clique ou F usa. Direito ou C configura. Q e E ajustam a barreira. Z cancela, G alterna a trajetória guiada e R reinicia. No livre, 1 e 2 trocam a habilidade e P salva o último pixel. Esc pausa.</p><p><b>N</b> ativa o noclip e volta ao jogador. <b>B</b> mostra a queda. Use WASD para voar, Espaço para subir, X para descer e Shift para acelerar.</p></div></div></section>`;
+  }
+  function clear(){
+    Object.assign(f,{q:'',side:'',kind:'',region:'',map:'',tab:'Todos'});
+    $('#px input').value='';
   }
   function mount(){
-    const l=chosen(),ice=l.kind==='gelo',el=$('#mp-view'),door=$('#mp-door'),begin=door.querySelector('button'),info=door.querySelector('p'),canvas=el.querySelector('canvas'),msg=$('#mp-msg'),guide=$('#mp-guide'),dot=$('#mp-dot'),result=$('#sg-outcome');
-    const input=$('.mp-file input'),remove=$('#mp-remove'),origin=$('#mp-origin'),controller=new AbortController();
-    const on=(o,e,fn)=>o.addEventListener(e,fn,{signal:controller.signal});
-    let dead=false,running=false,ready=false,raf=0,scene,camera,render,chunks,rad,T,shot,ball,pool,panels,previous=0;
-    let yaw,pitch,spin,drag,version=0,viewRef=false;
-    const held=new Set();
-    const record=state.sage.mapScores??={};
-    const score=record[l.id]??={hits:0,total:0};
-    guide.checked=state.sage.mapGuide!==false;
-    const meter=()=>$('#mp-stats').textContent=score.hits+' / '+score.total+' acertos';
-    function gate(text,label,fn){
-      info.textContent=text;info.hidden=!text;begin.textContent=label;begin.hidden=!label;begin.onclick=fn;door.hidden=false;
+    const root=$('#px')||$('#px-room');
+    if(!root)return;
+    if(current)stop=Simulation.start(root,current,store(),config);
+    else{
+      refresh();
+      root.addEventListener('input',e=>{if(e.target.matches('input')){f.q=e.target.value;refresh()}});
+      root.addEventListener('change',e=>{const name=e.target.dataset.filter;if(name){f[name]=e.target.value;refresh()}});
     }
-    const pick=()=>input.click();
-    function missing(text='Carregue o maps.zip para praticar nesta área.'){
-      origin.textContent='O arquivo fica no seu navegador.';
-      gate(text,'Escolher maps.zip',pick);
-    }
-    on($('#mp-open'),'click',pick);
-    on(input,'change',async()=>{
-      const file=input.files[0];input.value='';
-      if(!file)return;
-      try{
-        const read=await MapKit.directory(file,l.map);
-        if(dead)return;
-        if(!await show(read,true))return;
-        source=read;
-        try{await practiceFile('maps.zip',file)}
-        catch{if(!dead)toast('O pacote ficou disponível só nesta sessão.')}
-      }catch(e){if(!dead)toast(e.message)}
-    });
-    on(remove,'click',async()=>{
-      if(!confirm('Remover a cópia do ZIP deste navegador? Seu arquivo original será mantido.'))return;
-      try{await practiceFile('maps.zip',null)}catch{toast('Não foi possível excluir a cópia local.');return}
-      source=null;if(!dead){pause();version++;clear();remove.hidden=true;openLocal()}
-    });
-    function clear(){
-      ready=false;
-      if(scene)scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
-      render?.dispose();scene=render=chunks=null;
-      el.querySelector('.sg-hud').hidden=true;
-    }
-    function pause(){
-      running=false;held.clear();drag=null;el.classList.remove('playing');
-      if(document.pointerLockElement===canvas)document.exitPointerLock();
-      if(ready)gate('','Retomar',play);
-    }
-    function play(){
-      if(!ready||dead)return;
-      if(viewRef||shot?.done)reset();
-      running=true;door.hidden=true;el.classList.add('playing');canvas.focus({preventScroll:true});
-      if(!matchMedia('(pointer:coarse)').matches&&canvas.requestPointerLock)
-        try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
-      if(el.getBoundingClientRect().top<0||el.getBoundingClientRect().bottom>innerHeight)el.scrollIntoView({block:'center'});
-    }
-    function vec(x,y,z){return new T.Vector3(x,y,z)}
-    function look(x,y){camera.rotation.set(y*rad,-x*rad,0,'YXZ')}
-    function reset(reference=false){
-      if(!ready)return;
-      viewRef=reference;shot=null;spin=0;
-      [yaw,pitch]=reference?l.angle:l.reset;
-      camera.position.set(...l.eye);look(yaw,pitch);
-      ball.visible=pool.visible=false;msg.textContent='';
-      if(!running)gate('',reference?'Treinar do início':'Iniciar prática',play);
-      draw();
-    }
-    function angleError(){
-      const a=(yaw-l.angle[0])*rad,b=pitch*rad,c=l.angle[1]*rad;
-      return Math.acos(Practice.clamp(Math.sin(b)*Math.sin(c)+Math.cos(b)*Math.cos(c)*Math.cos(a),-1,1))/rad;
-    }
-    function wall(){
-      const gap=1.6/Math.tan(-pitch*rad),dist=Practice.clamp(gap,0,15);
-      const x=l.eye[0]+Math.sin(yaw*rad)*dist,z=l.eye[2]-Math.cos(yaw*rad)*dist,a=(yaw+spin)*rad;
-      const parts=[];
-      for(let i=-1.5;i<=1.5;i++){
-        const u=x+2.6*i*Math.cos(a),v=z+2.6*i*Math.sin(a);
-        if(pitch>=0||gap>15||u<38.1||u>48.1||v< -24||v> -15.2||(u>=42&&u<=44&&v<=-22))continue;
-        parts.push({x:u,z:v});
+    root.addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b)return;
+      const d=b.dataset;
+      if(d.target){
+        const show=b.getAttribute('aria-pressed')!=='true';
+        const shot=b.closest('article').querySelector('.px-preview'),img=shot.querySelector('img');
+        const lesson=all().find(l=>l.id===d.target);
+        img.src=show?'assets/previews/'+d.target+'-end.webp':src(lesson);
+        img.alt=show?'Destino em '+lesson.to:'Vista de '+lesson.from;
+        shot.classList.toggle('endpoint',show);
+        b.setAttribute('aria-pressed',show);
+        b.innerHTML=icon('target',14)+(show?' Ver origem':' Ver destino');
+        return;
       }
-      const support=parts.some(b=>Math.abs((b.x-l.eye[0])*Math.cos(a)+(b.z-l.eye[2])*Math.sin(a))<1.31&&Math.abs((b.z-l.eye[2])*Math.cos(a)-(b.x-l.eye[0])*Math.sin(a))<.76);
-      const rotation=Math.acos(Math.abs(Math.cos(a)))/rad;
-      return {parts,a,support,rotation};
-    }
-    function grade(ok,detail){
-      if(shot.done)return;
-      shot.done=true;score.total++;if(ok)score.hits++;
-      meter();save();
-      const title=ok?'Acerto no simulador':'Ajuste a tentativa';
-      result.innerHTML=`<b>${title}</b><p>${detail}</p><small>Desvio da mira · ${Practice.num(shot.error)}°</small>`;
-      msg.textContent=title+' · '+Practice.num(shot.error)+'° de desvio · R para repetir';
-    }
-    function cast(){
-      if(!running||shot)return;
-      const error=angleError();
-      shot={error,age:0,done:false};
-      if(ice){
-        shot.path=Lineups.launch(chunks,l.eye,yaw,pitch);
-        msg.textContent='Seguindo o lançamento';
-      }else{
-        shot.wall=wall();msg.textContent='Erguendo barreira';
+      if(d.star){
+        const h=store();h.saved=star(d.star)?h.saved.filter(id=>id!==d.star):[d.star,...h.saved];save();
+        if(current){b.outerHTML=favorite(d.star);return}
       }
-    }
-    function draw(){
-      if(!ready||dead)return;
-      if(!shot)look(yaw,pitch);
-      const show=guide.checked&&!shot&&!viewRef;
-      dot.hidden=true;
-      if(show){
-        const [a,b]=l.angle.map(x=>x*rad);
-        const p=vec(Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b)).add(camera.position);
-        camera.updateMatrixWorld();p.project(camera);
-        if(p.z<1&&Math.abs(p.x)<1&&Math.abs(p.y)<1){
-          dot.hidden=false;dot.style.left=(50+50*p.x)+'%';dot.style.top=(50-50*p.y)+'%';
-        }
-      }
-      if(!ice){
-        const w=shot?shot.wall:wall(),height=shot?3*Math.min(1,shot.age/1.35):.16;
-        panels.forEach((mesh,i)=>{
-          const part=w.parts[i];mesh.visible=!!part;
-          if(!part)return;
-          mesh.position.set(part.x,6+height/2,part.z);mesh.rotation.y=-w.a;mesh.scale.y=Math.max(.001,height);
-          mesh.material.opacity=shot ? .93 : .4;
-        });
-        if(shot){
-          camera.position.y=l.eye[1]+(w.support?height:0);
-          const f=Practice.clamp((shot.age-.55)/.95,0,1),t=f*f*(3-2*f);
-          look(yaw+(180-yaw)*t,pitch+(-2-pitch)*t);
-          if(t===1){
-            const ok=w.support&&w.rotation<6&&shot.error<4;
-            grade(ok,!w.support?'A base ficou fora dos pés. Abaixe a mira.':w.rotation>=6?'Alinhe a barreira à face da caixa.':ok?'A janela ficou à vista. Confira o ângulo do outro lado na personalizada.':'Você subiu, mas a mira ficou longe da referência.');
-          }
-        }
-      }else if(shot){
-        const path=shot.path,f=Math.min(1,shot.age/path.time);
-        const q=vec(...path.point(f));ball.visible=f<1;ball.position.copy(q);
-        if(f>.14){
-          const follow=vec(...path.point(Math.max(0,f-.07)));
-          follow.y+=1.25;camera.position.lerpVectors(vec(...l.eye),follow,Math.min(1,(f-.14)*4));
-        }
-        camera.lookAt(q);
-        if(f===1){
-          const {distance,floor,ok}=Lineups.assess(l,path,shot.error);
-          pool.visible=floor;pool.position.copy(q);pool.position.y+=.05;
-          const tip=!path.hit?'A orbe saiu da área carregada.':!floor?'A orbe parou na lateral de um obstáculo.':
-            q.y>l.target[1]+3?'A orbe parou acima do alvo.':
-            Practice.num(distance)+' m do alvo '+l.spot+'.';
-          grade(ok,tip+' '+(ok?'Tente de novo sem a guia.':l.hint));
-        }
-      }
-      render.render(scene,camera);
-    }
-    function resize(){
-      if(!ready||!canvas.clientHeight)return;
-      render.setSize(canvas.clientWidth,canvas.clientHeight,false);
-      camera.aspect=canvas.clientWidth/canvas.clientHeight;
-      camera.fov=2*Math.atan(Math.tan(51.5*rad)/camera.aspect)/rad;camera.updateProjectionMatrix();draw();
-    }
-    const observer=new ResizeObserver(resize);observer.observe(canvas);
-    function frame(now){
-      if(dead)return;
-      raf=requestAnimationFrame(frame);
-      const dt=Math.min(.08,(now-previous)/1000);previous=now;
-      if(!ready||!running||shot?.done)return;
-      if(panel.open){pause();return}
-      if(!shot){
-        const speed=held.has('ShiftLeft')||held.has('ShiftRight')?3:28;
-        yaw+=(held.has('ArrowRight')-held.has('ArrowLeft'))*dt*speed;
-        pitch=Practice.clamp(pitch+(held.has('ArrowUp')-held.has('ArrowDown'))*dt*speed,-89,85);
-        spin+=(held.has('KeyE')-held.has('KeyQ'))*dt*speed;
-      }else shot.age+=dt;
-      draw();
-    }
-    async function show(read,manual){
-      const id=++version;pause();clear();
-      remove.hidden=!manual;
-      gate('Abrindo a área…','');
-      try{
-        await loadThree();
-        const data=await Lineups.load(read,l,(n,m)=>{
-          if(dead||id!==version)throw new Error('Leitura cancelada.');
-          info.textContent='Lendo '+l.name+' · '+(n+1)+' / '+m;
-        });
-        if(dead||id!==version)return;
-        chunks=data;T=window.THREE;rad=Practice.rad;
-        scene=MapKit.world(T);
-        for(const c of chunks)scene.add(MapKit.mesh(c,T));
-        camera=new T.PerspectiveCamera(70.53,16/9,.025,170);
-        render=new T.WebGLRenderer({canvas,antialias:true});render.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
-        const make=(geo,paint)=>{const obj=new T.Mesh(geo,new T.MeshBasicMaterial(paint));scene.add(obj);return obj};
-        ball=make(new T.IcosahedronGeometry(.145,2),{color:0x36ffdc});
-        pool=make(new T.CircleGeometry(2.3,64),{color:0x2bf5de,transparent:true,opacity:.67});pool.rotation.x=-Math.PI/2;
-        panels=ice?[]:Array.from({length:4},()=>make(new T.BoxGeometry(2.57,1,1.5),{color:0x40e5c7,transparent:true}));
-        origin.textContent=manual?'ZIP selecionado neste navegador.':'Recorte local carregado.';
-        ready=true;el.querySelector('.sg-hud').hidden=false;meter();reset();resize();
-        return true;
-      }catch(e){if(!dead&&id===version){clear();missing('Não foi possível abrir a área. '+e.message)}}
-    }
-    const aim=(dx,dy,gain)=>{
-      if(!running||shot)return;
-      yaw+=dx*gain;pitch=Practice.clamp(pitch-dy*gain,-89,85);
-    };
-    on(document,'mousemove',e=>{if(document.pointerLockElement===canvas)aim(e.movementX,e.movementY,state.profile.sens*.07*(state.sage.gain||1))});
-    on(canvas,'pointerdown',e=>{
-      if(!running)return;
-      if(shot?.done){reset();return}
-      if(document.pointerLockElement===canvas){if(e.button===0)cast();return}
-      drag={x:e.clientX,y:e.clientY,total:0};canvas.setPointerCapture(e.pointerId);
+      if(current)return;
+      if('clear'in d)clear();
+      if('agent'in d){f.agent=d.agent;f.kind='';f.region=''}
+      if('tab'in d){clear();f.tab=d.tab}
+      if('map'in d){f.map=d.map;f.region=''}
+      if('side'in d)f.side=d.side;
+      refresh();
     });
-    on(canvas,'pointermove',e=>{
-      if(!drag)return;
-      const x=e.clientX-drag.x,y=e.clientY-drag.y;
-      drag.x=e.clientX;drag.y=e.clientY;drag.total+=Math.hypot(x,y);aim(x,y,.12);
-    });
-    on(canvas,'pointerup',()=>{if(drag&&drag.total<5)cast();drag=null});
-    on(canvas,'pointercancel',()=>{drag=null});
-    on(window,'keydown',e=>{
-      if(!running||panel.open||e.altKey||e.metaKey||e.ctrlKey)return;
-      if(e.code==='Escape'){pause();return}
-      if(!/^(Arrow(Left|Right|Up|Down)|Key[RFCEQG]|Shift(Left|Right))$/.test(e.code))return;
-      e.preventDefault();held.add(e.code);
-      if(e.repeat)return;
-      if(e.code==='KeyR')reset();
-      if(e.code==='KeyF')cast();
-      if(e.code==='KeyG')guide.click();
-      if(e.code==='KeyC')spin+=90;
-    });
-    on(window,'keyup',e=>held.delete(e.code));
-    on(document,'pointerlockchange',()=>{if(running&&document.pointerLockElement!==canvas)pause()});
-    on(window,'blur',()=>{if(running)pause()});
-    on(el.querySelector('.sg-exit'),'click',pause);
-    on($('#mp-reset'),'click',()=>reset());
-    on($('#mp-ref'),'click',()=>{if(ready){pause();reset(true)}});
-    on(guide,'change',()=>{state.sage.mapGuide=guide.checked;save();draw()});
-    on($('#mp-full'),'click',()=>{if(document.fullscreenElement)document.exitFullscreen();else el.requestFullscreen?.().catch(()=>{})});
-    raf=requestAnimationFrame(frame);
-    async function openLocal(){
-      const id=version;
-      gate('Verificando o mapa local…','');
-      try{
-        const file=await local(l.map);
-        if(dead||id!==version)return;
-        if(!file){missing();return}
-        if(file.manual)source=file.read;
-        await show(file.read,file.manual);
-      }catch(e){
-        if(dead||id!==version)return;
-        remove.hidden=false;missing(e.message);
-      }
-    }
-    openLocal();
-    const stop=()=>{pause();dead=true;controller.abort();observer.disconnect();cancelAnimationFrame(raf);clear()};
-    stop.pause=pause;return stop;
   }
-  return {page,mount};
+  function dispose(){stop?.();stop=null}
+  return {page,mount,dispose};
 })();

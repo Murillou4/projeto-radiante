@@ -25,14 +25,15 @@ const Sage = (() => {
   const date=t=>t.split('-').reverse().join('/');
   function page(){
     const clips=path()[1]==='videos',map=path()[1]==='mapa';
+    if(map)return MapPractice.page();
     return `<section class="sage-page">
       <div class="sage-top"><div><div class="eyebrow">${icon('gem',16)} Sentinela</div><h1>Sage</h1></div>
       <div class="sg-tabs">
-        <a href="#sage" ${!clips&&!map?'aria-current="page"':''}>${icon('target',17)} Treino 3D</a>
-        <a href="#sage/mapa" ${map?'aria-current="page"':''}>${icon('gem',17)} Pixels no mapa</a>
+        <a href="#sage" ${!clips&&!map?'aria-current="page"':''}>${icon('target',17)} Pátio</a>
+        <a href="#pixels" ${map?'aria-current="page"':''}>${icon('gem',17)} Pixels 3D</a>
         <a href="#sage/videos" ${clips?'aria-current="page"':''}>${icon('library',17)} Vídeos por mapa <small>${sageClips.length}</small></a>
       </div></div>
-      ${clips?videoLibrary():map?MapPractice.page():court()}
+      ${clips?videoLibrary():court()}
     </section>`;
   }
   function clipCard(c){
@@ -82,7 +83,7 @@ const Sage = (() => {
       <div class="sg-note"><h3>Meu teste no jogo · ${patch}</h3><div class="chips">
       ${names.map((label,i)=>action('mark',label,i,i===status(c)?'selected':'')).join('')}</div>
       <label>Anotação local<textarea maxlength="550" rows="3" placeholder="Onde ficar, onde mirar e qual passagem cobriu…">${esc(memo.text||'')}</textarea></label>
-      <p class="muted">${matched?'O treino no mapa usa seu maps.zip. Posição e mira estimadas pelo vídeo.':'O pátio é genérico. Ajuste a geometria no editor.'} Os resultados do simulador não marcam o pixel como validado.</p>
+      <p class="muted">${matched?'Posição e mira estimadas pelo vídeo e ajustadas à geometria local.':'O pátio é genérico. Ajuste a geometria no editor.'} Os resultados do simulador não marcam o pixel como validado.</p>
       ${action('pixel',icon('target',16)+' Treinar com minha captura',c.id,'secondary')}</div>`,
       `<a href="https://www.youtube.com/watch?v=${c.id}" target="_blank" rel="noopener" class="more">YouTube ${icon('external',15)}</a>
       <div class="sg-links">${matched?link('mapa','Treinar no mapa'):drill==='parede'?`<a href="#sage/caixa/${c.id}" class="secondary">Na caixa</a>`:''}${matched?'':link(drill,'Treinar em 3D')}</div>`,'wide sg-modal');
@@ -147,10 +148,10 @@ const Sage = (() => {
   }
   function mount(){
     const root=$('.sage-page');
-    if(!root)return;
+    if(!root){MapPractice.mount();return}
     shelf();
-    if($('#mp-view'))stop=MapPractice.mount();
-    else if($('#sg-results')){type='Todos';review=false;updateLibrary()}
+
+    if($('#sg-results')){type='Todos';review=false;updateLibrary()}
     else stop=setupLab(root,modeId(),modes[modeId()],currentClip(),shelf());
     root.addEventListener('click',e=>{
       const b=e.target.closest('[data-sage]');

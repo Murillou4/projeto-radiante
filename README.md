@@ -4,6 +4,14 @@
 
 Um treino cíclico de VALORANT em português, do Diamante ao Radiante, com o Ascendente como primeiro marco. O objetivo é descobrir que parte da prática aparece em situações de partida. Cada ciclo trabalha um único foco e termina com um ajuste. O elo é uma meta pessoal, sem garantia de resultado.
 
+## Pixels 3D
+
+[Abrir o treino no navegador](https://murillou4.github.io/projeto-radiante/#pixels). Durante o treino, **N** alterna entre jogador e câmera livre e **B** centraliza o impacto. O volume fica em **Ajustes**.
+
+Abra [Pixels-3D.html](Pixels-3D.html) na cópia local ou escolha **Pixels 3D** no menu. O catálogo permite filtrar Sova, Sage e Iso por mapa, lado, habilidade e região. Os 13 mapas são carregados sob demanda. Cada exercício inclui a posição de origem, uma prévia do destino, demonstração, guia e prática avaliada. No modo livre, P grava um pixel após o impacto.
+
+As trajetórias são referências do simulador. A confirmação no jogo continua pendente. Veja [controles, fontes, calibração e testes](TREINO-3D.md).
+
 ## Primeira volta
 
 1. Confira o conforto da mão. Com dor, interrompa a atividade e use a alternativa de calls com replay.
@@ -28,7 +36,7 @@ A biblioteca mostra as duas playlists com a ordem e os títulos originais confer
 
 ## Desenvolvimento
 
-Site estático, sem etapa de compilação. Sirva a raiz por HTTP para que o reprodutor do YouTube receba uma origem válida. Por exemplo, com Python instalado, execute `python -m http.server 8000` e abra [localhost](http://localhost:8000). Com Node.js 20 ou superior, rode `node --test core.test.cjs` para conferir as regras de progressão.
+Site estático, sem etapa de compilação. Sirva a raiz por HTTP para que o reprodutor do YouTube receba uma origem válida. Por exemplo, com Python instalado, execute `python -m http.server 8000` e abra [localhost](http://localhost:8000). Com Node.js 20 ou superior, rode `node --test core.test.cjs practice.test.cjs world.test.cjs` para conferir as regras de progressão, a movimentação e as trajetórias.
 
 - `core.js` contém as decisões do próximo ciclo.
 - `content.js` reúne vídeos, exercícios, agentes e referências.

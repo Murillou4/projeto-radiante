@@ -141,7 +141,7 @@ panel.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('input', (e) => {
-  if (e.target.type === 'search') {
+  if (route() === 'biblioteca' && e.target.type === 'search') {
     query = e.target.value;
     grid();
   }

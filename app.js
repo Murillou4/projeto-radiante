@@ -95,30 +95,32 @@ function toast(message) {
   timer = setTimeout(() => ($('#notice').textContent = ''), 4200);
 }
 const route = () =>
-  ['biblioteca', 'evolucao', 'sage'].includes(location.hash.slice(1).split('/')[0]) ? location.hash.slice(1).split('/')[0] : 'treino';
+  ['biblioteca', 'evolucao', 'sage', 'pixels'].includes(location.hash.slice(1).split('/')[0]) ? location.hash.slice(1).split('/')[0] : 'treino';
 function render() {
   Sage.dispose();
+  MapPractice.dispose();
   const tab = route(),
     profile = state.profile;
   $('#top').innerHTML = `<div class="wrap head">
  <a class="logo" href="#treino"><img src="assets/mark.svg" width="35" alt="">Projeto <span>Radiante</span></a>
  <nav aria-label="Principal">${[
    ['treino', 'target', 'Treino'],
-   ['sage', 'gem', 'Sage'],
+   ['pixels', 'gem', 'Pixels 3D'],
    ['biblioteca', 'library', 'Biblioteca'],
    ['evolucao', 'chart', 'Evolução'],
  ]
    .map(
      ([id, ic, name]) =>
-       `<a href="#${id}" ${tab === id ? 'aria-current="page"' : ''}>${icon(ic, 18)}${name}</a>`,
+       `<a href="#${id}" ${tab === id || (tab === 'sage' && id === 'pixels') ? 'aria-current="page"' : ''}>${icon(ic, 18)}${name}</a>`,
    )
    .join('')}</nav>
  <div class="profile">${btn('profile', rankIcon(profile.rank) + esc(profile.rank), 'rank')}<i></i>${ib('profile', 'settings', 'Configurar perfil')}</div></div>`;
-  $('#main').innerHTML = tab === 'treino' ? home() : tab === 'biblioteca' ? library() : tab === 'sage' ? Sage.page() : historyView();
+  $('#main').innerHTML = tab === 'treino' ? home() : tab === 'biblioteca' ? library() : tab === 'sage' ? Sage.page() : tab === 'pixels' ? MapPractice.page() : historyView();
   $('#footer').innerHTML =
     `<div>${btn('sources', icon('book', 16) + ' Método e fontes')}${btn('hand', icon('shield', 16) + ' Cuidados com a mão')}</div><span>${storageOk ? 'Dados salvos neste navegador' : 'Armazenamento indisponível'}</span>`;
   if (tab === 'biblioteca') grid();
   if (tab === 'sage') Sage.mount();
+  if (tab === 'pixels') MapPractice.mount();
 }
 function thumbnail(i, large = false) {
   const v = videos[i],
