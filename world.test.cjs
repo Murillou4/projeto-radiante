@@ -80,8 +80,29 @@ test('Sons de habilidades têm sinal, duração limitada e margem antes da satur
       const x=clip(event,kind,2,32000,random);
       const peak=x.reduce((m,v)=>Math.max(m,Math.abs(v)),0);
       assert.ok(x.length>=1000&&x.length<=70400);
-      assert.ok(peak>.004&&peak<.861,kind+' / '+event+' / '+peak);
+      assert.ok(peak>.004&&peak<.321,kind+' / '+event+' / '+peak);
+      assert.equal(Math.abs(x.at(-1)),0);
     }
   }
   assert.notDeepEqual(clip('activate','spot'),clip('activate','choque'));
+});
+test('Arco aponta à frente com os punhos alinhados do repouso até a carga máxima',()=>{
+  const pose=require('./viewmodel.js');
+  let separation=0;
+  for(let i=0;i<=20;i++){
+    const {aim,nock,rest,hold,pull}=pose(T,i/20);
+    assert.ok(aim.z<-.91&&rest.z<nock.z);
+    assert.ok(nock.distanceTo(rest)>separation);
+    separation=nock.distanceTo(rest);
+    const tip=nock.clone().addScaledVector(aim,.545*1.13);
+    assert.ok(tip.z<rest.z);
+    for(const hand of [hold,pull]){
+      const arm=hand.wrist.clone().sub(hand.elbow).normalize();
+      assert.ok(arm.dot(new V(0,1,0).applyQuaternion(hand.q))>.9999);
+      assert.ok(arm.z<0);
+    }
+    assert.ok(new V(1,0,0).applyQuaternion(hold.q).y>.8);
+    assert.ok(new V(-1,0,0).applyQuaternion(pull.q).y>.8);
+    if(i===20)assert.ok(aim.z<-.998);
+  }
 });

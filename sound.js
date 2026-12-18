@@ -29,89 +29,116 @@ function trainingClip(event,kind,level=0,rate=32000,random=Math.random){
       return b-a;
     });
   }
-  function snap(at,vol){
-    rush(1600,10200,.041,.37*vol,at,.001);
-    rush(330,2400,.076,.42*vol,at+.009,.002);
-    note(770,421,.044,.13*vol,at,.0008,1);
+  // Linha de atraso de Karplus–Strong. Depois de solta, a corda perde os agudos primeiro.
+  function string(hz,amp,at){
+    const n=Math.round(rate/hz-.5),line=new Float32Array(n);
+    let avg=0;
+    for(let i=0;i<n;i++){
+      const x=i/n;
+      line[i]=(x<.21?x/.21:(1-x)/.79)+.095*(random()-.5);
+      avg+=line[i]/n;
+    }
+    for(let i=0;i<n;i++)line[i]-=avg;
+    let k=0,prev=0;
+    layer(at,.48,amp,.002,()=>{
+      const v=line[k];
+      line[k]=.477*(v+prev);prev=v;k=(k+1)%n;
+      return v;
+    });
   }
-  function thump(at,vol){
-    note(154,48,.36,.44*vol,at,.005,.5);
-    rush(40,490,.33,1.18*vol,at,.008);
+  function chime(f,at,amp){
+    note(f*1.009,f,.69,amp,at,.016);
+    note(f*2.02,f*2.016,.45,amp*.32,at+.007,.014);
+    note(f*3.12,f*3.11,.29,amp*.14,at+.009,.01);
   }
-  function glass(hz,at,vol){
-    for(const [j,f] of [1,1.49,2.035,2.7,4.19].entries())
-      note(f*hz*1.02,f*hz,1.2-j*.16,.115*vol/(1+j*.45),at+.018*j,.008,.15);
+  function wind(at,len,gain){
+    rush(660,2400,len,.32*gain,at,len*.17);
+    rush(2100,5400,len*.79,.13*gain,at+len*.095,len*.18);
   }
   if(event==='step'||event==='land'){
-    const v=event==='land'?.72:.32;
-    rush(90,1250,.19,v*.75,0,.004);rush(320,3800,.15,v*.22,.041,.012);
-    note(96,53,.22,v*.32,.009,.009,.36);
-    for(let i=0;i<6;i++)rush(1000,6500,.035,.048*v,.009+random()*.085,.002);
-    if(event==='land')thump(.035,.29);
-  }else if(event==='switch'||event==='level'){
-    snap(0,.6);snap(.047,.32);
-    if(event==='level'){
-      const freq=[0,392,494,587][level];
-      note(freq*1.05,freq,.26,.076,.012,.004,.25);
-      note(freq*2,freq*2.01,.17,.036,.026);
-    }
+    const g=event==='step'?1:1.4;
+    rush(180,950,.155,.24*g,0,.018);
+    rush(950,3900,.14,.052*g,.021,.025);
+    rush(350,1350,.13,.1*g,.058,.013);
+  }else if(event==='switch'){
+    rush(850,3400,.08,.12,0,.006);
+    note(960,818,.095,.034,.014,.006);
+  }else if(event==='level'){
+    const hz=[440,554,659,830][level]||440;
+    note(hz*1.013,hz,.177,.053,0,.009);
+    note(hz*2,hz*2,.14,.015,.008,.01);
   }else if(event==='pull'){
-    rush(350,2900,.55,.25,0,.065);
-    for(let i=0;i<10;i++){
-      const t=i*.048+i*i*.003;
-      rush(900,4600,.054,.081,t,.009);
-      note(220+i*21,175+i*20,.08,.033,t,.007,1.1);
+    wind(0,.4,.42);
+    for(let i=0;i<11;i++){
+      const t=i*.066+i*i*.0022;
+      rush(730,2700,.105,.072,t,.017);
+      note(287+17*i,305+18*i,.122,.013,t,.018,.2);
     }
-    note(136,247,1.2,.077,0,.32,.7);
+    note(236,468,1.12,.025,.06,.18);
   }else if(event==='launch'){
-    rush(140,1600,.52,.85,.005,.039);
-    rush(2100,8500,.33,.2,.02,.037);
     if(bow){
-      snap(.002,.95);thump(.014,.5);
-      for(const [i,r] of [1,2.009,3.06,4.11,5.26].entries())
-        note(324*r,144*r,.46/(1+.31*i),.23/(1+i),.008,.002,.62);
-      rush(1200,5600,.28,.24,.052,.037);
+      string(217,.45,0);string(426,.147,.004);
+      rush(1100,6300,.084,.16,.003,.006);
+      wind(.018,.31,.91);
+      note(1390,682,.265,.019,.032,.036);
     }else if(ice){
-      glass(kind==='gelo'?741:494,.015,.86);
-      rush(1100,6300,.49,.26,.065,.09);
-      if(kind==='parede')for(let j=0;j<9;j++){
-        const at=.04+j*.135;
-        thump(at,.35);snap(at+.03,.3);glass(410+random()*390,at,.24);
+      wind(0,.43,.73);
+      if(kind==='parede'){
+        for(let j=0;j<6;j++){
+          const at=.04+j*.18;
+          wind(at,.47,.42);
+          chime([415,494,622,740,830,988][j],at,.043);
+        }
+      }else{
+        chime(739,.018,.065);chime(1108,.078,.039);
       }
     }else{
-      thump(.012,.89);
-      note(101,49,.87,.26,.018,.048,2.3);
-      note(660,151,.52,.13,.035,.045,.9);
-      rush(50,780,.83,1.06,.03,.073);
+      wind(0,.5,.9);
+      note(336,642,.405,.079,.014,.03,.34);
+      note(505,963,.37,.039,.042,.044,.2);
     }
   }else if(event==='bank'){
-    snap(0,1);note(1550,886,.28,.112,.015,.002,.37);
-    note(806,430,.18,.13,.004);rush(1900,9900,.26,.19,.018);
-    if(ice)glass(967,.015,.72);
+    rush(1070,5900,.101,.13,0,.004);
+    note(1570,1078,.152,.044,.006,.006);
+    note(1045,678,.192,.027,.018,.013);
+    if(ice)chime(987,.018,.043);
   }else if(event==='impact'){
-    thump(0,.97);snap(.008,.97);rush(460,2500,.24,.67,.02);
-    if(bow)note(335,107,.24,.21,.01,.002,1.3);
+    if(bow){
+      rush(510,2600,.11,.23,.002,.006);
+      string(349,.158,.007);
+      note(641,405,.112,.04,.006,.003);
+    }else if(ice){
+      wind(0,.19,.53);chime(1046,.004,.042);
+    }else wind(0,.21,.52);
   }else if(event==='activate'){
     if(kind==='spot'){
-      note(580,924,.78,.143,.008,.018,.24);
-      note(1154,1848,.55,.046,.014,.017);
-      note(925,925,.91,.069,.16,.026);rush(600,3000,.92,.35,0,.11);
+      note(591,880,.51,.062,0,.031);
+      note(888,1320,.46,.02,.013,.026);
+      note(880,880,.42,.028,.14,.022);
+      wind(0,.7,.3);
     }else if(kind==='choque'){
-      thump(.008,1.32);rush(90,780,.83,1.55);
-      for(let i=0;i<23;i++){
-        const t=random()**2*.48;
-        rush(900,10900,.067,.255,t,.001);note(450+random()*700,124,.083,.082,t,.001,2.5);
-      }
+      wind(.01,.52,.8);
+      note(1060,304,.36,.068,.004,.012,1.55);
+      note(1590,456,.25,.031,.01,.013,.71);
+      for(let i=0;i<8;i++)rush(1600,6550,.043,.054,.03+random()*.19,.003);
     }else if(ice){
-      glass(620,0,1.4);glass(932,.09,.85);rush(310,5600,1.25,.34,0,.09);
-      for(let i=0;i<16;i++)snap(random()**2*.74,.23);
-    }else{rush(220,2080,.58,.77);note(225,61,.59,.34,0,.018,1.72)}
+      wind(0,.66,.54);chime(830,0,.066);chime(1245,.07,.046);
+      chime(1661,.13,.027);
+    }else{
+      wind(.01,.44,.55);note(635,317,.44,.065,.004,.024,.21);
+    }
   }else if(event==='air'){
-    rush(600,4800,2,.8,0,.08);
+    wind(0,1.8,.52);wind(.41,1.2,.37);wind(.79,.99,.32);
   }
-  let peak=0;
-  for(let i=0;i<last;i++)peak=Math.max(peak,Math.abs(out[i]));
-  if(peak>.86)for(let i=0;i<last;i++)out[i]*=.86/peak;
+  // Remove a vibração grave também nas combinações aleatórias de ruído.
+  const alpha=1-Math.exp(-tau*152/rate);
+  let base=0,peak=0;
+  for(let i=0;i<last;i++){
+    base+=alpha*(out[i]-base);
+    out[i]=(out[i]-base)*Math.min(1,(last-1-i)/(rate*.006));
+    peak=Math.max(peak,Math.abs(out[i]));
+  }
+  if(peak>.32)for(let i=0;i<last;i++)out[i]*=.32/peak;
   return out.slice(0,last);
 }
 
@@ -131,7 +158,7 @@ function makeTrainingSound(){
       limiter.threshold.value=-12;limiter.knee.value=10;limiter.ratio.value=6;limiter.attack.value=.004;limiter.release.value=.14;
       bus.connect(limiter);limiter.connect(master);master.connect(ctx.destination);
       reverb=ctx.createConvolver();
-      const impulse=ctx.createBuffer(2,Math.floor(ctx.sampleRate*.61),ctx.sampleRate);
+      const impulse=ctx.createBuffer(2,Math.floor(ctx.sampleRate*.36),ctx.sampleRate);
       for(let c=0;c<2;c++){
         const data=impulse.getChannelData(c);let v=0;
         for(let i=Math.round(.027*ctx.sampleRate);i<data.length;i++){
@@ -140,7 +167,7 @@ function makeTrainingSound(){
         }
       }
       reverb.buffer=impulse;
-      const wet=ctx.createGain();wet.gain.value=.145;
+      const wet=ctx.createGain();wet.gain.value=.055;
       bus.connect(reverb).connect(wet).connect(limiter);
       master.gain.value=0;
     }
@@ -156,6 +183,7 @@ function makeTrainingSound(){
     const src=ctx.createBufferSource();
     src.buffer=clips.get(key);src.playbackRate.value=event==='level'||event==='activate'?1:.96+Math.random()*.08;
     const fade=ctx.createGain();src.connect(fade);
+    fade.gain.value=event==='air'?.84:event==='launch'?1.32:1.6;
     const v={src,event,stop(){
       if(v.stopping)return;
       v.stopping=true;

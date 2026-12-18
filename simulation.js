@@ -19,6 +19,7 @@ const Simulation=(()=>{
     const anim={dx:0,dy:0,state:'equip',age:0,charge:0,switching:0};
     let m,T,camera,renderer,world,hands,fx,p,shot,last,kind=l.kind,conf={},nextKind,fly,audio;
     let mode=location.hash.includes('/livre/')?3:1,active=false,dead=false,ready=false,started=false;
+    let wallGuide,model=false;
     let clock=0,then=0,acc=0,raf=0,trajectory=true,drag,cache,demoDone=false,tipUntil=0,camY,oldLevel=0,approach,stepAt=0;
     const guided=()=>mode===1||mode===0;
     const height=()=>mode===0?l.eyeHeight||P.player.eye:prefs.height||l.eyeHeight||P.player.eye;
@@ -41,20 +42,33 @@ const Simulation=(()=>{
     function choose(i){
       if(mode!==i){started=false;mode=i;last=null}
       for(const b of q('modes').children)b.setAttribute('aria-pressed',+b.dataset.mode===mode);
-      q('desc').textContent=desc[i];
+      q('desc').textContent=i===1&&l.kind==='parede'?'Mire no círculo verde do piso. A base laranja mostra onde a sua parede vai ficar. Clique quando as duas coincidirem.':desc[i];
+      if(q('task'))q('task').hidden=i!==1;
       go.textContent=started?'Continuar':i===0?'Ver demonstração':i===3?'Explorar mapa':'Iniciar treino';
       form.hidden=true;
       flightMenu();
     }
     function flightMenu(){
+      const example=root.querySelector('[data-action="model"]');
+      if(example){
+        example.disabled=!ready||!wallGuide;
+        example.textContent=started&&model?'H · Voltar à mira':'H · Ver a parede pronta';
+      }
       const btn=root.querySelector('[data-action="fly"]');
       const viewing=started&&fly?.enabled;
       btn.disabled=!ready;
       btn.textContent=viewing?'N · Voltar ao jogador':'N · Noclip';
-      root.querySelector('[data-action="landing"]').disabled=!ready||(!(started&&shot?.path.hit)&&(mode===2||mode===0));
+      const landing=root.querySelector('[data-action="landing"]');
+      landing.disabled=!ready||(!(started&&shot?.path.hit)&&(mode===2||mode===0));
+      landing.textContent=(started?kind:l.kind)==='parede'?'B · Ver sua base':'B · Ver queda';
+    }
+    function toggleModel(){
+      if(mode!==1||!wallGuide)return;
+      fly.exit();keys.clear();drag=null;model=!model;
     }
     function inspect(focus=false){
       if(!active)return;
+      model=false;
       if(fly.enabled&&!focus){fly.exit();keys.clear();drag=null;return}
       if(!fly.enabled){
         const path=shot?.path||([1,3].includes(mode)?P.simulate(m,P.eye(p,height()),p.look,kind,conf):null);
@@ -100,6 +114,7 @@ const Simulation=(()=>{
       return origin;
     }
     function reset(restart=true){
+      model=false;
       fly.exit();audio.reset();
       keys.clear();shot=null;last=null;cache=null;clock=0;acc=0;demoDone=false;tipUntil=0;nextKind=null;
       if(mode!==3||!started)kind=l.kind;
@@ -138,20 +153,20 @@ const Simulation=(()=>{
       if(fly.enabled){
         fly.look[0]=wrap(fly.look[0]+dx);fly.look[1]=P.clamp(fly.look[1]-dy,-89,89);return;
       }
-      if(!active||mode===0)return;
+      if(!active||mode===0||model)return;
       anim.dx+=dx;anim.dy+=dy;
       if(keys.has('turn')&&S[kind].type==='wall'){conf.spin=wrap(conf.spin+dx);return}
       p.look[0]=wrap(p.look[0]+dx);p.look[1]=P.clamp(p.look[1]-dy,-89,89);
     }
     function change(){
-      if(mode===0||fly.enabled)return;
+      if(mode===0||fly.enabled||model)return;
       if(kind==='parede')conf.spin=wrap(conf.spin+90);
       else if(kind==='escudo')conf.slow=!conf.slow;
       else if(S[kind].type==='bow')conf.banks=(conf.banks+1)%(S[kind].maxBanks+1);
       anim.switching=1;audio.play('switch',kind);
     }
     function begin(){
-      if(!active||fly.enabled||mode===0||anim.state!=='idle'||shot&&!shot.graded)return;
+      if(!active||fly.enabled||model||mode===0||anim.state!=='idle'||shot&&!shot.graded)return;
       if(S[kind].type==='bow'){
         stateOf('charge');oldLevel=0;conf.level=0;audio.play('pull',kind);
       }else launch();
@@ -178,6 +193,14 @@ const Simulation=(()=>{
       store.log.unshift({...r,id:l.id,date:Date.now(),mode:modes[mode]});
       store.log.length=Math.min(500,store.log.length);save();
       const a=stats();
+      if(wallGuide){
+        const correction=r.position>P.limits.position?'Volte ao apoio com V.':
+          r.wrong.includes('rotação')?((l.conf.spin||0)%180?'Gire a parede até coincidir com a base verde.':'Mantenha a orientação inicial, sem girar.'):
+          !path?'Mire no piso livre, dentro do alcance.':'Aponte para o centro do círculo verde no piso.';
+        q('feedback').innerHTML=r.ok?'<b>Parede correta</b> · R para repetir':
+          '<b>Ajuste a parede</b><br>'+correction+'<br>R para tentar de novo'+(mode===1?' · H para ver o exemplo':'');
+        tipUntil=clock+6;return;
+      }
       q('feedback').innerHTML=`<b>${r.ok?'Acerto no simulador':'Ajuste a tentativa'}</b> · ${a.rate}% de acerto<br>
         Posição ${num(r.position)} m &nbsp; Mira ${num(r.aim)}° &nbsp; ${r.impact===null?'Sem impacto':'Impacto '+num(r.impact)+' m'}<br>
         ${r.wrong.length?'Corrija '+r.wrong.join(', '):'Configuração correta'}${a.deviation===null?'':' · Desvio padrão '+num(a.deviation)+' m'} · R repete`;
@@ -195,7 +218,7 @@ const Simulation=(()=>{
       if(t<0)return;
       if(!shot.graded){
         shot.graded=true;
-        if(path.hit)audio.play('impact',snap.kind,path.end);
+        if(path.hit&&s.delay)audio.play('impact',snap.kind,path.end);
         if(mode===3){
           if(path.hit){last={...snap,target:path.end.toArray()};tip('Trajeto registrado · P salva o pixel · R reinicia',4)}
           else tip('Sem impacto no mapa. Tente outro ângulo.');
@@ -226,6 +249,7 @@ const Simulation=(()=>{
       demoDone=true;launch();
     }
     function tick(){
+      if(model)return;
       clock+=dt;anim.age+=dt;anim.switching=Math.max(0,anim.switching-dt/P.timing.adjust);
       const s=S[kind];
       if(anim.state==='equip'&&anim.age>=s.equip)stateOf('idle');
@@ -275,20 +299,26 @@ const Simulation=(()=>{
         if(t>.005)camera.lookAt(to);
       }
       if(fly.enabled){camera.position.copy(fly.position);WorldView.look(camera,fly.look)}
-      const guide=guided()&&!shot&&!fly.enabled;
+      if(model)wallGuide.view(camera);
+      const guide=guided()&&!shot&&!fly.enabled&&!model;
       let preview=null;
-      if(!fly.enabled&&((guide&&trajectory)||(s.type==='wall'&&!shot))){
+      if(!fly.enabled&&!model&&((guide&&trajectory)||(s.type==='wall'&&!shot))){
         const key=[kind,...pos.toArray(),...p.look,conf.level,conf.banks,conf.spin,conf.slow].join('/');
         if(key!==cache?.key)cache={key,path:P.simulate(m,pos,p.look,kind,conf)};
         preview=cache.path;
       }
-      fx.draw(l,guide,preview,shot,kind,fly.path,clock);
+      const coaching=!!wallGuide&&mode===1&&(guide||model);
+      q('plan').hidden=!coaching;
+      const equipped=anim.state==='idle';
+      const aligned=coaching&&wallGuide.update(p,conf,preview,model,equipped);
+      fx.draw(l,guide,preview,shot,kind,fly.path,clock,coaching?wallGuide.ref:null,aligned,model);
       audio.update(camera,shot);
       renderer.render(world.scene,camera);
-      if(!following&&!fly.enabled)hands.render(p,kind,delta,anim);
+      if(!following&&!fly.enabled&&!model)hands.render(p,kind,delta,anim);
       anim.dx=anim.dy=0;
-      const show=mode===1&&!shot&&!fly.enabled;
-      q('aim').hidden=!show;q('dot').hidden=!!following||fly.enabled;
+      const show=mode===1&&!shot&&!fly.enabled&&!model;
+      q('aim').hidden=!show;q('dot').hidden=!!following||fly.enabled||model;
+      q('feedback').hidden=model;
       const distance=p.feet.distanceTo(new T.Vector3(...l.feet));
       if(show){
         const ref=P.direction(T,...l.angle).add(camera.position).project(camera);
@@ -296,11 +326,13 @@ const Simulation=(()=>{
         q('aim').style.top=P.clamp(ref.z>1?50:50-50*ref.y,3,97)+'%';
       }
       const text=(id,msg)=>{const el=q(id);if(el.textContent!==msg)el.textContent=msg};
-      text('head',(fly.enabled?'Noclip':modes[mode])+'  /  '+s.name);
+      text('head',(model?'Exemplo':fly.enabled?'Noclip':modes[mode])+'  /  '+s.name);
       const beacon=q('beacon'),landing=fly.path?.hit;
-      q('bow').hidden=fly.enabled;
+      q('bow').hidden=fly.enabled||coaching;
+      q('flight').hidden=model;
       beacon.hidden=!landing;
-      text('flight',fly.enabled?'N  Voltar'+(landing?'    B  Centralizar queda':''):'N  Noclip'+(shot?.path.hit||mode===1||mode===3?'    B  Ver queda':''));
+      const destination=kind==='parede'?'sua base':'queda';
+      text('flight',fly.enabled?'N  Voltar'+(landing?'    B  Centralizar '+destination:''):'N  Noclip'+(shot?.path.hit||mode===1||mode===3?'    B  Ver '+destination:''));
       if(landing){
         const point=fly.path.end.clone().project(camera);
         const behind=point.z>1;
@@ -310,12 +342,18 @@ const Simulation=(()=>{
         text('beacon',(behind?'Atrás':!shot?'Previsão':time?'Queda':'Impacto')+' · '+num(camera.position.distanceTo(fly.path.end))+' m'+(time?' · '+num(time)+' s':''));
       }
       if(fly.enabled){text('hint','WASD voar · Espaço subir · X descer · Shift acelerar');return}
+      if(coaching){
+        q('aim').dataset.label=aligned?(equipped?'Clique para erguer':'Equipando…'):'Mire aqui';
+        text('hint',model?'H  Voltar à minha mira':(l.goal||'Encaixe a parede na marca verde.')+'   ·   H  Ver parede pronta');
+        return;
+      }
+      delete q('aim').dataset.label;
       const actual=config({kind,conf});
       const msg=mode===0?(shot?'Trajetória e ativação':clock<P.timing.approach?'Apoio em '+l.from:'Alinhe a mira · '+config(l)):
         show?(distance>P.limits.position?'Volte '+num(distance)+' m ao apoio · V reposiciona':
           (l.duck&&p.duck<.9?'Agache · ':'')+'Alinhe o centro ao círculo verde · '+config(l)+' · G trajetória'):
         mode===3?'1 / 2 habilidade · P salvar · R reiniciar · Esc pausar':'';
-      text('hint',msg);
+      text('hint',wallGuide&&mode===1&&shot?'R  Repetir   ·   H  Comparar com a parede correta':msg);
       if(s.type==='bow'){
         const target=q('bow');
         if(!target.querySelector('meter'))target.innerHTML='<meter min="0" max="1"></meter><span></span>';
@@ -363,6 +401,7 @@ const Simulation=(()=>{
       if(b===go){play();return}
       if(b.dataset.mode!==undefined){choose(Number(b.dataset.mode));return}
       switch(b.dataset.action){
+        case 'model':play();toggleModel();break;
         case 'fly':case 'landing':play();inspect(b.dataset.action==='landing');break;
         case 'full':
           if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -385,13 +424,19 @@ const Simulation=(()=>{
       prefsUI();save();resize();
     });
     on(document,'keydown',e=>{
+      if(!active&&e.code==='KeyH'&&ready&&mode===1&&wallGuide&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&
+        !e.target.closest('input,textarea,select,[contenteditable]')){
+        e.preventDefault();play();toggleModel();return;
+      }
       if(!active)return;
       const k=e.code;
       if(k==='Escape'){pause();return}
-      if(!/^(Key[WASDFREGCQVZXPNB]|Digit[12]|Arrow\w+|Space|Shift\w+|Control\w+)$/.test(k))return;
+      if(!/^(Key[WASDFREGCQVZXPNBH]|Digit[12]|Arrow\w+|Space|Shift\w+|Control\w+)$/.test(k))return;
       e.preventDefault();if(e.repeat)return;
       keys.add(k);
       if(k==='KeyR'){reset(false);return}
+      if(k==='KeyH'){toggleModel();return}
+      if(model)return;
       if(k==='KeyN'||k==='KeyB'){inspect(k==='KeyB');return}
       if(fly.enabled)return;
       if(mode===0)return;
@@ -408,7 +453,7 @@ const Simulation=(()=>{
     on(document,'keyup',e=>{keys.delete(e.code);if(e.code==='KeyF')release()});
     on(canvas,'contextmenu',e=>e.preventDefault());
     on(canvas,'pointerdown',e=>{
-      if(!active)return;
+      if(!active||model)return;
       if(e.button===2){
         if(kind==='parede')keys.add('turn');else change();
         return;
@@ -451,6 +496,7 @@ const Simulation=(()=>{
         world=WorldView.sceneFor(m,renderer,new T.Vector3(...l.feet));
         camera=new T.PerspectiveCamera(70,1,.04,290);
         hands=makeHands(T,renderer);fx=makeEffects(T,world.scene);fly=flightCamera(m,P);audio=makeTrainingSound();
+        if(l.kind==='parede')wallGuide=makeWallGuide(m,l,root);
         reset();ready=true;resize();
         flightMenu();
         q('load').hidden=true;go.hidden=false;

@@ -1,4 +1,40 @@
 'use strict';
+// Os dedos fazem contato com o arco e a corda. O punho fica no prolongamento do antebraço.
+function bowPose(T,draw,shiftX=0,shiftY=0,kick=0,tilt=0){
+  const V=T.Vector3,up=new V(0,1,0);
+  const position=new V(-.117+.072*draw+shiftX,-.174+.053*draw+shiftY,-.628-.05*draw+.014*kick);
+  const rotation=new T.Quaternion().setFromEuler(new T.Euler(0,.485-.369*draw,.263-.126*draw+tilt,'YZX'));
+  const local=(x,y,z)=>new V(x,y,z).applyQuaternion(rotation).add(position);
+  const nock=local(0,.034,.276+.119*draw),rest=local(.027,.034,0);
+  const aim=rest.clone().sub(nock).normalize();
+  function grip(side,contact){
+    let elbow,shoulder;
+    if(side<0){
+      shoulder=new V(-.195,-.23,.08);
+      const axis=contact.clone().sub(shoulder),length=axis.length();axis.normalize();
+      const pole=new V(-1,-.53,.04);
+      pole.addScaledVector(axis,-axis.dot(pole)).normalize();
+      const along=(length**2+.345**2-.375**2)/(2*length);
+      elbow=shoulder.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,.345**2-along**2)));
+    }else{
+      // Ao tensionar, o cotovelo de tração recua e converge para o eixo da flecha.
+      const rear=new V(.78-.31*draw,-.24+.08*draw,.69+.24*draw).normalize();
+      elbow=contact.clone().addScaledVector(rear,.375);
+      shoulder=elbow.clone().add(new V(-.077,-.018,.335));
+    }
+    const forward=contact.clone().sub(elbow).normalize();
+    const wrist=contact.clone().addScaledVector(forward,-.092);
+    const across=up.clone().applyQuaternion(rotation).multiplyScalar(-side);
+    const back=across.clone().cross(forward).normalize();
+    across.crossVectors(forward,back);
+    const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across,forward,back));
+    return {shoulder,elbow,wrist,q,contact};
+  }
+  const hold=grip(-1,local(-.03,-.029,-.02));
+  const pull=grip(1,nock.clone().add(new V(.034+.066*kick,-.027-.066*kick,.005+.045*kick)));
+  return {position,rotation,hold,pull,nock,aim,rest,relaxed:local(0,.034,.095)};
+}
+if(typeof module!=='undefined')module.exports=bowPose;
 // Rig em metros. -Z aponta para a frente, a origem é a câmera.
 function makeHands(T,renderer){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(67,1,.008,3),V=T.Vector3;
@@ -113,22 +149,29 @@ function makeHands(T,renderer){
       mesh(forearm,loft([[z,.043,.04],[z+.006,.045,.042],[z+.022,.044,.041],[z+.026,.042,.039]],24),i===1?shell:dark);
     }
     const upper=mesh(scene,loft([[0,.09,.085],[1,.068,.061]]),dark);
-    function pose(wrist,rotation,grip,phase){
+    function freeArm(wrist){
       const shoulder=new V(sign*.195,-.21,.08),axis=wrist.clone().sub(shoulder),len=axis.length();
       axis.normalize();
       const pole=new V(sign*.6,-1,.25);pole.addScaledVector(axis,-axis.dot(pole)).normalize();
       const offset=(len*len+.34**2-.29**2)/(2*len);
       const elbow=shoulder.clone().addScaledVector(axis,offset).addScaledVector(pole,Math.sqrt(Math.max(0,.34**2-offset**2)));
+      return {shoulder,elbow};
+    }
+    function pose(wrist,rotation,grip,phase,contact){
+      const {shoulder,elbow}=contact||freeArm(wrist);
       between(upper,shoulder,elbow);between(forearm,elbow,wrist);
-      hand.position.copy(wrist);hand.rotation.set(...rotation,'YXZ');
+      hand.position.copy(wrist);
+      if(contact)hand.quaternion.copy(contact.q);
+      else hand.rotation.set(...rotation,'YXZ');
       for(const [i,{bones,glove}] of fingers.entries()){
         const amount=grip+i*.038+Math.sin(phase*2+i)*.024,fold=c(grip,0,1);
         if(i===4){
-          glove.rotation.set(-.4,.97,.45-.7*fold,'ZXY');
+          if(contact)glove.rotation.set(sign<0?-1.06:-.72,-.36,.11,'ZXY');
+          else glove.rotation.set(-.4,.97,.45-.7*fold,'ZXY');
           bones[0].rotation.x=-.18-.37*fold;bones[1].rotation.x=-.22-.45*fold;bones[2].rotation.x=-.19;
         }else{
-          glove.rotation.z=(1.5-i)*(.17-.15*fold);
-          bones[0].rotation.x=-amount*.72;bones[1].rotation.x=-amount*1.35;bones[2].rotation.x=-amount*.84;
+          glove.rotation.z=contact?(sign>0&&i===0?.085:0):(1.5-i)*(.17-.15*fold);
+          bones[0].rotation.x=-amount*(contact?(sign>0?.13:.47):.72);bones[1].rotation.x=-amount*1.35;bones[2].rotation.x=-amount*.84;
         }
       }
     }
@@ -137,6 +180,7 @@ function makeHands(T,renderer){
   const left=arm(-1),right=arm(1),bow=group(scene),limbs=[],strings=[];
   const gripPaint=cloth(0x342732),cable=mat(0xa1bbc8,.33);
   mesh(bow,loft([[-.108,.022,.021],[-.07,.017,.018],[.044,.016,.017],[.073,.021,.022]]),gripPaint);
+  mesh(bow,new T.BoxGeometry(.036,.007,.023),trim).position.set(.016,.026,0);
   for(let j=0;j<14;j++){
     const wrap=mesh(bow,loft([[0,.017,.018],[.001,.018,.019],[.008,.018,.019],[.009,.017,.018]]),dark);
     wrap.position.y=-.081+j*.0095;wrap.rotation.x=-.18;
@@ -164,6 +208,7 @@ function makeHands(T,renderer){
     limbs.push(limb);strings.push(rod(scene,cable,.00057));
   }
   const arrow=group(scene),head=group(arrow),tail=group(arrow);
+  arrow.scale.y=1.13;
   mesh(arrow,loft([[0,.005,.005],[.025,.004,.004],[.45,.004,.004],[.46,.008,.008]],12),shell);
   head.position.y=.45;
   mesh(head,loft([[0,.007,.007],[.012,.012,.012],[.033,.012,.012],[.046,.009,.009],[.094,0,0]],8),edge);
@@ -253,21 +298,19 @@ function makeHands(T,renderer){
     bow.visible=pull;arrow.visible=pull&&(!cast||anim.age>s.recover*.7);
     for(const str of strings)str.visible=pull;
     if(pull){
-      bow.position.set(-.205+x+.02*load,-.127+y+.026*load,-.49-.046*load+.018*kick);
-      bow.rotation.z=.33+.14*flip-.095*load+.34*blend;
-      const grip=bow.position.clone().add(new V(-.012,-.026,.092));
-      left(grip,[-.44,-1.05,-1.16],1.08,clock);
-      const nock=new V(.057+x-.019*load,-.132+y+.043*load,-.37+.116*load);
-      const stringEnd=cast?bow.position.clone().add(new V(0,0,.05)):nock;
-      right(nock.clone().add(new V(.099+.08*kick,-.037-.12*kick,.047)),[-.39,.19,1.34],.8-.56*kick,clock);
+      const pose=bowPose(T,load,x,y,kick,.09*flip+.18*blend);
+      bow.position.copy(pose.position);bow.quaternion.copy(pose.rotation);
+      const {hold,pull:draw,nock,aim}=pose;
+      left(hold.wrist,null,1.19,clock,hold);
+      right(draw.wrist,null,.94-.66*kick,clock,draw);
+      const stringEnd=cast?pose.relaxed:nock;
       for(let i=0;i<2;i++){
         const limb=limbs[i];
         limb.rotation.x=(i?1:-1)*(.26*load-.035*kick);
         const tip=limb.localToWorld(new V(0,.422,.027));
         between(strings[i],tip,stringEnd);
       }
-      const axis=bow.position.clone().add(new V(.017,.029,-.003)).sub(nock).normalize();
-      arrow.position.copy(nock);arrow.quaternion.setFromUnitVectors(up,axis);
+      arrow.position.copy(nock);arrow.quaternion.setFromUnitVectors(up,aim);
       energy.scale.y=.448*(.09+.91*load);
       head.rotation.y=load*2+clock*.4;light.position.copy(bow.position).add(new V(.05,.053,.084));
     }else{

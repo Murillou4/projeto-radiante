@@ -99,8 +99,9 @@ async function generate(map,extra){
       const labels={spot:'Reconhecimento',choque:'Choque',gelo:'Lentidão',parede:'Barreira',corte:'Debilitação',escudo:'Cobertura móvel'};
       const to=kind==='parede'?'Passagem '+region:path.end.distanceTo(site)<9?'Ponto '+region:path.end.distanceTo(choke)<9?'Entrada '+region:path.end.distanceTo(start)<9?entry:'Rota '+region;
       const id=[map,atk?'atk':'def',kind].join('-')+(extra?'-'+region:'');
+      const door=require('./walls.cjs')(m,P,id);
       rows.push({id,map,site:region,kind,side,angle,feet:xyz(f),target:xyz(path.end),conf,
-        name:labels[kind]+' · '+to,from:kind==='parede'||gate.includes(f)?'Acesso '+region:from,to});
+        name:labels[kind]+' · '+to,from:kind==='parede'||gate.includes(f)?'Acesso '+region:from,to,...door});
       added.push(kind+':'+Math.round(dist));
     }
     console.log(map,region,side,added.join(' '));

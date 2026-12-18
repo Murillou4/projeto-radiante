@@ -14,16 +14,18 @@ const fs=require('fs'),path=require('path'),url=require('url');
     fs.mkdirSync('assets/previews',{recursive:true});
     const rows=require('../lineups.js').lessons;
     for(const key of new Set(rows.map(l=>l.map))){
-      const frames=await page.evaluate(async key=>{
+      const ids=process.argv.slice(2);
+      if(ids.length&&!rows.some(l=>l.map===key&&ids.includes(l.id)))continue;
+      const frames=await page.evaluate(async ({key,ids})=>{
         const m=await MapKit.load(key),T=m.T;
-        const list=Lineups.lessons.filter(l=>l.map===key);
+        const list=Lineups.lessons.filter(l=>l.map===key&&(!ids.length||ids.includes(l.id)));
         const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
         renderer.setSize(560,315);
         const world=WorldView.sceneFor(m,renderer,new T.Vector3(...list[0].feet));
         const frames=list.flatMap(l=>[[l.id,WorldView.preview(T,renderer,world.scene,l)],[l.id+"-end",WorldView.preview(T,renderer,world.scene,l,m)]]);
         world.dispose();renderer.dispose();renderer.forceContextLoss();
         return frames;
-      },key);
+      },{key,ids});
       for(const [id,data] of frames)fs.writeFileSync('assets/previews/'+id+'.webp',Buffer.from(data.split(',')[1],'base64'));
       console.log(key,frames.length);
     }

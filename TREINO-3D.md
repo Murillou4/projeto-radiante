@@ -21,8 +21,11 @@ Escolha o agente e o mapa. Combine lado, habilidade, região e busca. **Ver dest
 | Z, R, Esc | Cancelar preparo, reiniciar, pausar |
 | 1, 2, P no modo livre | Selecionar habilidade e guardar a última execução |
 | N | Entrar no noclip ou voltar ao jogador |
+| H nas barreiras em Guiado | Ver a parede correta de fora e voltar à mesma mira, sem pontuar |
 | B | Ir ao ponto de impacto e centralizar a câmera |
 | WASD, Espaço, X ou Ctrl, Shift no noclip | Voar, subir, descer e acelerar |
+
+No [treino de ataque da entrada do A na Ascent](https://murillou4.github.io/projeto-radiante/#pixels/ascent-atk-parede), olhe para a abertura com a caixa verde ao fundo. Mire no chão entre os dois cantos, a 3,77 m do apoio. Deixe a parede atravessada, sem girar. No modo **Guiado**, o verde marca o alvo e o laranja mostra sua prévia. Quando aparecer **Clique para erguer**, use o botão esquerdo ou F. Os dois blocos centrais devem fechar a entrada. H mostra o exemplo e suspende o exercício até você voltar.
 
 Em **Guiado** e **Livre**, B permite conferir o destino antes de lançar. Em **Prática** e **Demonstração**, o destino fica disponível depois do lançamento. A câmera atravessa paredes, acompanha os pontos de ricochete e mostra a distância ao impacto. N retorna à posição e à mira do jogador. O tempo do projétil continua correndo durante a inspeção.
 

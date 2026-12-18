@@ -117,17 +117,39 @@ function makeEffects(T,scene){
       o.material.opacity=o===marker?.93:.78*(1-pulse);
     }
   }
-  function draw(l,guide,preview,shot,kind,inspection,clock){
+  // Marcas rentes ao piso para comparar as duas bases sem esconder a entrada.
+  const guides=Array.from({length:8},(_,i)=>{
+    const color=i<4?0x74ffad:0xffc478;
+    const tile=obj(new T.BoxGeometry(1,1,1),color,i<4?.19:.08);
+    const wire=new T.LineSegments(new T.EdgesGeometry(tile.geometry),
+      new T.LineBasicMaterial({color,depthWrite:false,transparent:true,opacity:.92}));
+    group.add(wire);return {tile,wire};
+  });
+  function footprint(route,offset){
+    route.parts.forEach((p,i)=>{
+      const {tile,wire}=guides[i+offset];
+      for(const o of [tile,wire]){
+        o.visible=true;o.position.copy(p);o.position.y+=offset?.054:.13;
+        o.rotation.y=-route.a;o.scale.set(S.parede.width-.035,offset?.054:.21,S.parede.depth);
+      }
+    });
+  }
+  function draw(l,guide,preview,shot,kind,inspection,clock,reference,aligned,model){
     phase.value=clock;shield.value=kind==='escudo';
     group.children.forEach(o=>o.visible=false);
+    if(model){blocks(reference,S.parede,S.parede.height,false);return}
     if(inspection)inspect(inspection,S[kind],clock,shot);
     if(guide){
       start.position.set(...l.feet);start.position.y+=.025;start.scale.setScalar(P.limits.position);start.visible=true;
       target.position.set(...l.target);target.position.y+=.04;target.scale.setScalar(.9);target.visible=true;
       target.material.depthTest=false;
+      target.scale.setScalar(reference?.16:.9);
+      target.material.color.setHex(reference?0x9effa6:0x84faff);
+      if(reference)footprint(reference,0);
     }
     if(preview){
-      if(preview.parts)blocks(preview,S[kind],S[kind].height,true);
+      if(reference&&preview.parts&&!aligned)footprint(preview,4);
+      else if(preview.parts)blocks(preview,S[kind],S[kind].height,true);
       else if(guide)pathLine(0,preview.points,S[kind].color);
     }
     if(!shot)return;

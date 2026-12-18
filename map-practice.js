@@ -16,11 +16,17 @@ const MapPractice=(()=>{
     const c=l.conf;
     switch(S[l.kind].type){
       case 'bow':return `${c.level||0}/3 de carga · ${c.banks||0}× ricochete`;
-      case 'wall':return `Giro de ${Math.round(c.spin||0)}°`;
+      case 'wall':return c.spin%180?`Giro de ${Math.round(c.spin)}°`:'Sem girar';
       case 'orb':return l.map==='sunset'&&l.video!=null?'Um quique lateral':'Lançamento parado';
       case 'wave':return 'Trajeto em linha reta';
       case 'shield':return c.slow?'Avanço lento':'Avanço normal';
     }
+  }
+  function wallLine(l){
+    const spin=Math.abs((l.conf.spin||0)%180);
+    if(!spin)return 'De um lado ao outro · sem girar';
+    if(spin===90)return 'Na direção da mira · C uma vez';
+    return 'Gire '+Math.round(spin)+'° com Q ou E';
   }
   const goal=l=>l.goal||({
     spot:'Revele quem segura a passagem. Procure uma superfície com visão da rota.',
@@ -35,7 +41,7 @@ const MapPractice=(()=>{
     return l.cues||[`Pare em ${l.from}. Confira o apoio no modo guiado.${l.duck?' Agache antes de executar.':''}`,
       `Direcione a mira para ${l.to}. Use a referência do círculo e a prévia da trajetória.`,
       s.type==='bow'?`Botão direito para os ricochetes. Segure o esquerdo e solte com ${l.conf.level||0} de 3 barras.`:
-      s.type==='wall'?'Gire com C ou segure o botão direito e mova o mouse. Clique para confirmar.':
+      s.type==='wall'?wallLine(l)+'. Encaixe os blocos na marca verde do piso e clique uma vez.':
       s.type==='shield'?'Escolha a velocidade com o botão direito. Clique para avançar.':'Clique para lançar sem mover os pés.'];
   }
   const diff=l=>l.conf.banks||l.conf.spin||l.id==='ioX1VJqL6OQ'?'Avançado':Math.abs(l.angle[1])>40||l.conf.level?'Intermediário':'Básico';
@@ -99,11 +105,15 @@ const MapPractice=(()=>{
         <canvas tabindex="0" aria-label="Prática em primeira pessoa em ${m}"></canvas>
         <div class="px-hud"><div id="px-head"></div><div id="px-score"></div><div id="px-dot"></div><div id="px-aim"></div>
           <div id="px-hint"></div><div id="px-feedback" role="status"></div><div id="px-bow"></div>
-          <div id="px-flight"></div><div id="px-beacon" hidden></div></div>
+          <div id="px-flight"></div><div id="px-beacon" hidden></div>
+          <aside id="px-plan" hidden><small>Vista de cima</small><canvas width="480" height="316" aria-label="Posição dos blocos, da mira e do jogador"></canvas>
+          <div class="px-legend"><span>Alvo</span><span>Sua prévia</span></div>
+          <strong></strong><p></p></aside></div>
         <div id="px-door"><div class="px-launch">
           <small>${m} &nbsp; / &nbsp; ${l.side} &nbsp; / &nbsp; ${label(l)} · ${diff(l)}</small>
           <h2>${esc(l.name)}</h2><p>${esc(l.from)} ${icon('arrow',15)} ${esc(l.to)}</p>
           <div id="px-modes">${['Demonstração','Guiado','Prática','Livre'].map((v,i)=>`<button data-mode="${i}">${v}</button>`).join('')}</div>
+          ${l.kind==='parede'?`<div id="px-task"><b>${esc(goal(l))}</b><span>${esc(wallLine(l))}</span><button data-action="model" disabled>H · Ver a parede pronta</button></div>`:''}
           <p id="px-desc"></p><div id="px-load"><progress max="1" value="0"></progress><span>Preparando ${m}…</span></div>
           <button class="primary" hidden id="px-go">Iniciar</button>
           <div class="px-actions"><button data-action="prefs">${icon('settings',16)} Ajustes</button><button data-action="full">${icon('expand',16)} Tela cheia</button><a href="#pixels">Sair</a></div>
